@@ -7,7 +7,8 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body,#root{height:100%}
 body{background:radial-gradient(1400px 800px at 50% -8%,#1a0f33 0%,transparent 60%),radial-gradient(1000px 600px at 50% 120%,#160a2e 0%,transparent 55%),var(--bg);color:var(--ink);font-family:'VT323',monospace;overflow-x:hidden;-webkit-font-smoothing:none;image-rendering:pixelated}
-body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;background:repeating-linear-gradient(0deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.16) 3px,rgba(0,0,0,0) 4px);mix-blend-mode:multiply;opacity:.5}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;background:repeating-linear-gradient(0deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.05) 3px,rgba(0,0,0,0) 4px);will-change:auto}
+@media (pointer:coarse),(max-height:520px){body::after{display:none}}
 .fx-particles{position:fixed;inset:0;z-index:0;pointer-events:none}
 .fx-confetti{position:fixed;inset:0;z-index:8500;pointer-events:none}
 
@@ -134,7 +135,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;b
 .floor-shade{position:absolute;left:0;right:0;bottom:0;height:42%;z-index:3;background:radial-gradient(120% 120% at 50% 100%,rgba(40,22,60,.25),rgba(5,2,12,.85) 70%)}
 
 /* --- smoke canvas --- */
-.fx-smoke{position:absolute;inset:0;z-index:6;pointer-events:none;mix-blend-mode:screen}
+.fx-smoke{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
 
 /* --- TABLE: dominant, textured, deep --- */
 .table-shadow{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);width:1060px;height:400px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.75),transparent 72%);z-index:7;filter:blur(8px)}
@@ -340,7 +341,9 @@ button.gbtn.deal{border-color:var(--neon);color:var(--neon)}
 .rchip.chip-2{background:linear-gradient(180deg,#6ff0ff,var(--cyan))}
 
 /* pot pulses brighter when chips land */
-.pot-amt[data-pulse="true"]{animation:potland .5s}
+.pot-amt.land-a{animation:potland .5s}
+.pot-amt.land-b{animation:potland2 .5s}
+@keyframes potland2{0%{transform:scale(1)}35%{transform:scale(1.28);text-shadow:0 0 34px rgba(255,206,74,1),0 0 60px rgba(255,206,74,.6),0 2px 0 #000}100%{transform:scale(1)}}
 @keyframes potland{
   0%{transform:scale(1);text-shadow:0 0 12px rgba(255,206,74,.6),0 2px 0 #000}
   35%{transform:scale(1.28);text-shadow:0 0 34px rgba(255,206,74,1),0 0 60px rgba(255,206,74,.6),0 2px 0 #000}
@@ -611,3 +614,254 @@ button.gbtn.allin.danger{animation:btnDanger .3s ease-in-out infinite;border-col
 /* real drip logo in the in-game top bar */
 .topbar-logo{height:34px;image-rendering:pixelated;filter:drop-shadow(0 0 8px rgba(157,78,221,.5))}
 .brand .roomtag{font-size:11px;letter-spacing:1px;color:var(--pink,#ff3da5);margin-left:10px;align-self:flex-end;padding-bottom:3px}
+
+
+/* =====================================================================
+   GAME FEEL PASS — smooth like a good mobile game
+   ===================================================================== */
+
+/* --- app-like touch behaviour: no tap delay, no blue flash, no rubber-band,
+       no accidental text selection while tapping buttons --- */
+html{touch-action:manipulation;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{overscroll-behavior:none}
+.app,.lobby,button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,.chatlog,.chat-overlay{-webkit-user-select:text;user-select:text}
+
+/* --- screen transitions (lobby <-> table) --- */
+.screen{animation:screenIn .34s cubic-bezier(.2,.9,.25,1) both}
+.screen-lobby{position:relative;z-index:2}
+@keyframes screenIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+
+/* --- buttons: instant press response (squash on touch), sent state --- */
+button.gbtn,.quickbets button,.sliderwrap .step,.menu-btn,.overlay-toggle{transition:transform .09s ease-out,box-shadow .15s,opacity .15s,filter .15s}
+button.gbtn:active:not(:disabled),.quickbets button:active:not(:disabled),.sliderwrap .step:active:not(:disabled),.menu-btn:active,.overlay-toggle:active{transform:scale(.93)!important;filter:brightness(1.25)}
+button.gbtn.sent{opacity:1!important;filter:brightness(1.35);box-shadow:0 0 22px currentColor;animation:sentPulse .5s ease-in-out infinite alternate}
+@keyframes sentPulse{from{transform:scale(.97)}to{transform:scale(1)}}
+.actionbar.is-pending button.gbtn:not(.sent){opacity:.22}
+
+/* your turn: the bar wakes up */
+.actionbar{transition:box-shadow .3s,border-color .3s}
+.actionbar.yourturn{border-color:var(--neon);box-shadow:0 -6px 30px rgba(57,255,139,.18),inset 0 1px 0 rgba(57,255,139,.35)}
+.actionbar.yourturn .btnrow button.gbtn:not(:disabled){animation:btnWake .35s cubic-bezier(.2,1.4,.4,1) both}
+.actionbar.yourturn .btnrow button.gbtn:nth-child(2){animation-delay:.03s}
+.actionbar.yourturn .btnrow button.gbtn:nth-child(3){animation-delay:.06s}
+.actionbar.yourturn .btnrow button.gbtn:nth-child(4){animation-delay:.09s}
+@keyframes btnWake{from{transform:translateY(8px) scale(.94);opacity:.4}to{transform:none;opacity:1}}
+
+/* --- server-synced turn ring (SVG + one CSS animation = buttery) --- */
+.turnring{position:relative;display:grid;place-items:center;flex:0 0 auto}
+.turnring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.turnring .tr-track{fill:#0a0617;stroke:#1a0d33;stroke-width:5}
+.turnring .tr-fill{fill:none;stroke:var(--neon);stroke-width:5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0;
+  animation-name:ringDrain;animation-timing-function:linear;animation-fill-mode:forwards;
+  filter:drop-shadow(0 0 4px var(--neon));transition:stroke .3s}
+.turnring.warn .tr-fill{stroke:var(--danger);filter:drop-shadow(0 0 6px var(--danger))}
+.turnring.warn{animation:ringWarn .5s ease-in-out infinite alternate}
+@keyframes ringDrain{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
+@keyframes ringWarn{from{transform:scale(1)}to{transform:scale(1.08)}}
+.turnring .tr-num{position:relative;font-family:'Press Start 2P';font-size:17px;color:#fff;text-shadow:0 0 8px rgba(57,255,139,.6)}
+.turnring.warn .tr-num{color:#ff6b86;text-shadow:0 0 10px var(--danger)}
+.turnring:not(.live) .tr-num{opacity:.4}
+/* acting opponent: small ring tucked on the avatar */
+.seat-ring{position:absolute!important;right:6px;bottom:2px;z-index:3}
+.seat-ring .tr-track{fill:rgba(10,6,23,.85)}
+
+/* tweened numbers shouldn't wobble width as digits roll */
+.pot-amt,.pchips,.youtag .st,.raiseval{font-variant-numeric:tabular-nums}
+
+/* --- respect reduced motion everywhere --- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .turnring .tr-fill{animation-duration:var(--ring-ms)!important;animation-iteration-count:1!important}
+}
+
+/* --- PHONE LAYOUT: thumb-zone action bar, big targets, safe areas --- */
+@media (max-width:760px){
+  .app.app-immersive{min-height:100dvh;height:100dvh;display:flex;flex-direction:column;padding:0}
+  .app-immersive .center{flex:1;display:flex;flex-direction:column;min-height:0}
+  .app-immersive .table-area{flex:1;min-height:0}
+  .app-immersive .topbar{padding-top:max(6px,env(safe-area-inset-top))}
+  .actionbar{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:8px}
+  .statusline{font-size:15px;min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .youtag{display:none}
+  .btnrow{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .btnrow button.gbtn{padding:13px 4px;font-size:10px;min-height:54px;letter-spacing:0}
+  .btnrow button.gbtn small{font-size:9px}
+  .btnrow button.gbtn small.hk{display:none}
+  .quickbets{grid-column:1/3}
+  .quickbets button{flex:1;padding:10px 4px;font-size:16px}
+  .sliderwrap{grid-column:1/-1;order:5;min-width:0;gap:8px}
+  .sliderwrap .step{width:42px;height:42px}
+  .sliderwrap input[type=range]{height:28px}
+  .raiseval{min-width:0;font-size:11px}
+  .timerwrap{grid-column:3/-1;flex-direction:row;justify-content:flex-end;gap:8px;margin-left:0}
+  .timerwrap .turnring{width:44px!important;height:44px!important}
+  .timerwrap .tr-num{font-size:12px}
+  .overlay-toggle{font-size:9px;padding:9px 11px}
+}
+
+/* the big ring in the action bar already shows YOUR clock */
+.seat.you .seat-ring{display:none}
+/* in-game: latency lives in the top bar, chat pops from the top-left —
+   nothing floats over LEAVE TABLE or your stack anymore */
+.topbar .lat-badge{margin-left:auto;margin-right:12px}
+.net-topbar .leave-btn{margin-left:0}
+.app-immersive .chat-toggle{left:16px;top:70px;bottom:auto}
+@media (max-width:760px){
+  .app-immersive .chat-toggle{top:auto;bottom:auto;left:10px;top:max(64px,calc(env(safe-area-inset-top) + 58px))}
+  .app-immersive .history-toggle{right:10px;top:max(64px,calc(env(safe-area-inset-top) + 58px))}
+  .topbar .lat-badge{margin-right:6px}
+}
+
+/* phone top bar: one tight row — logo · hand · ping · leave */
+@media (max-width:760px){
+  .app-immersive .topbar{flex-wrap:nowrap;gap:8px;padding:6px 10px;padding-top:max(6px,env(safe-area-inset-top))}
+  .app-immersive .topbar-logo{height:24px}
+  .app-immersive .brand .roomtag{display:none}
+  .app-immersive .tablemeta{min-width:0;flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .app-immersive .tablemeta .tm-stakes{display:none}
+  .app-immersive .leave-btn{padding:8px 10px!important;font-size:9px!important;white-space:nowrap}
+  .app-immersive .chat-toggle,.app-immersive .history-toggle{top:max(52px,calc(env(safe-area-inset-top) + 48px))}
+}
+
+/* below desktop width the immersive grid had no height, so the table area
+   collapsed to 0px (tablets, landscape phones). Full-height flex column fixes it. */
+@media (max-width:1179px){
+  .app.app-immersive{display:flex;flex-direction:column;height:100dvh;min-height:100dvh;padding:0;gap:0;max-width:none}
+  .app-immersive .center{flex:1;display:flex;flex-direction:column;min-height:0;gap:0}
+  .app-immersive .table-area{flex:1;min-height:0}
+}
+
+/* LANDSCAPE PHONE — the classic mobile-poker orientation:
+   table fills the screen, one slim action strip along the bottom */
+@media (orientation:landscape) and (max-height:540px){
+  .app-immersive .topbar{flex-wrap:nowrap;gap:8px;padding:4px 10px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .app-immersive .topbar-logo{height:20px}
+  .app-immersive .brand .roomtag,.app-immersive .tablemeta .tm-stakes{display:none}
+  .app-immersive .tablemeta{min-width:0;flex:1;font-size:12px;white-space:nowrap}
+  .app-immersive .leave-btn{padding:6px 9px!important;font-size:8px!important;white-space:nowrap}
+  .actionbar{flex-direction:row;align-items:center;gap:8px;padding:5px 10px;padding-bottom:max(5px,env(safe-area-inset-bottom));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .statusline,.youtag{display:none}
+  .btnrow{display:flex;flex-wrap:nowrap;gap:6px;width:100%;align-items:center}
+  .btnrow button.gbtn{padding:7px 9px;font-size:9px;min-height:42px;letter-spacing:0;flex:0 0 auto}
+  .btnrow button.gbtn small{font-size:8px;margin-top:3px}
+  .btnrow button.gbtn small.hk{display:none}
+  .quickbets{flex:0 0 auto}
+  .quickbets button{padding:6px 7px;font-size:14px}
+  .sliderwrap{flex:1;min-width:90px;gap:6px}
+  .sliderwrap .step{width:32px;height:32px}
+  .raiseval{display:none}
+  .timerwrap{margin-left:4px}
+  .timerwrap .turnring{width:40px!important;height:40px!important}
+  .timerwrap .tr-num{font-size:11px}
+  .tb-label{display:none}
+  .app-immersive .chat-toggle,.app-immersive .history-toggle{top:40px;padding:6px 9px;font-size:8px}
+}
+@media (max-width:1179px) and (min-width:761px){
+  .sliderwrap{min-width:0;flex:1 1 200px}
+  .raiseval{min-width:0}
+  .app-immersive{overflow-x:hidden}
+}
+
+/* =====================================================================
+   CARDS v3 — jumbo index (mobile-poker standard): huge rank + suit in the
+   corner, one big glyph. Everything is in em so one font-size per card
+   size scales the whole face crisply.
+   ===================================================================== */
+.cardwrap{font-size:10px}
+.cardwrap.mine{font-size:11.7px}
+.cardwrap.big{font-size:17.2px}
+.cardface{border-radius:.7em}
+.cardface.front{
+  background:
+    radial-gradient(130% 90% at 20% 0%,rgba(255,255,255,.10),transparent 55%),
+    linear-gradient(165deg,#221640 0%,#140c28 55%,#0f0a20 100%);
+  border:.15em solid var(--suit,#2a1a47);
+  box-shadow:0 0 .9em var(--suitglow,rgba(0,0,0,.4)),inset 0 0 0 .1em rgba(255,255,255,.07),inset 0 -1.2em 1.6em rgba(0,0,0,.35),0 .35em .7em rgba(0,0,0,.6);
+  overflow:hidden;display:block}
+.cardface.front .ci{position:absolute;top:.42em;left:.5em;display:flex;flex-direction:column;align-items:center;line-height:1;gap:.3em}
+.cardface.front .ci b{font-family:'Press Start 2P',monospace;font-weight:400;font-size:2.05em;color:var(--suit);
+  text-shadow:0 0 .35em var(--suitglow),0 .08em 0 rgba(0,0,0,.6);letter-spacing:-.04em}
+.cardface.front .ci b.two{font-size:1.65em;letter-spacing:-.14em;margin-left:-.12em}
+.cardface.front .ci svg{width:1.45em;height:1.45em;fill:var(--suit);filter:drop-shadow(0 0 .25em var(--suitglow))}
+.cardface.front .cj{position:absolute;right:.35em;bottom:.35em;width:3.4em;height:3.4em;fill:var(--suit);opacity:.95;
+  filter:drop-shadow(0 0 .45em var(--suitglow))}
+.cardface.front .cj.ace{width:3.8em;height:3.8em;right:.3em;bottom:.3em;filter:drop-shadow(0 0 .7em var(--suitglow)) drop-shadow(0 0 1.4em var(--suitglow))}
+.cardface.front .cj.face{width:3.6em;height:3.6em}
+.cardface.front.win{outline:.15em solid var(--gold)}
+/* old v2 layers no longer rendered */
+.cardface.front .idx,.pipsvg,.facecenter{display:none}
+
+/* =====================================================================
+   CARDS v4 — a real deck: ivory stock, red/black ink, traditional pips,
+   Ghoul Gang court portraits. Overrides v3 above.
+   ===================================================================== */
+@font-face{font-family:'CardIndex';src:url('/assets/fonts/card-index.woff2') format('woff2');font-weight:800;font-display:block}
+.cardface{border-radius:.5em}
+.cardface.front{
+  --ink:#17131f;
+  background:linear-gradient(170deg,#fffdf8 0%,#f7f2e7 60%,#efe8d8 100%);
+  border:none;
+  box-shadow:inset 0 0 0 .06em rgba(0,0,0,.28),inset 0 0 0 .22em #fffdf8,inset 0 0 0 .27em rgba(0,0,0,.06),0 .25em .5em rgba(0,0,0,.55),0 .05em .1em rgba(0,0,0,.5);
+  overflow:hidden;display:block}
+.cardface.front.red{--ink:#d0182f}
+.cardface.front .cx{position:absolute;inset:0;width:100%;height:100%;fill:var(--ink)}
+.cx-rank{font-family:'CardIndex','Barlow Condensed','Arial Narrow',sans-serif;font-weight:800;font-size:14.6px;letter-spacing:-.2px;fill:var(--ink)}
+.cx-rank.two{font-size:13.4px;letter-spacing:-.7px}
+.cx-ace-dot{fill:#fffdf8}
+.cx-courtbg{fill:#1d1233}
+.cx-courtframe{fill:none;stroke:var(--ink);stroke-width:1.1}
+.cx-courtgild{fill:none;stroke:#c99a2e;stroke-width:.6;opacity:.9}
+.cardface.front .ci,.cardface.front .cj{display:none}
+/* card back: the skull art printed inside a white border, like a real deck */
+.cardface.back{border:none;border-radius:.5em;
+  background:#120a22 url('/assets/cards/back-default.png') center/calc(100% - .5em) calc(100% - .5em) no-repeat;
+  box-shadow:inset 0 0 0 .25em #f4efe4,inset 0 0 0 .3em rgba(0,0,0,.25),0 .25em .5em rgba(0,0,0,.55)}
+/* your own cards: lift off the felt instead of a neon glow */
+.cardwrap.mine .cardface{border-width:0}
+.cardwrap.mine .cardface.front{box-shadow:inset 0 0 0 .06em rgba(0,0,0,.28),inset 0 0 0 .22em #fffdf8,0 0 0 .1em rgba(180,140,255,.55),0 0 1.2em rgba(160,110,255,.45),0 .6em 1.1em rgba(0,0,0,.6)}
+.community .cardwrap .cardface.front{box-shadow:inset 0 0 0 .06em rgba(0,0,0,.28),inset 0 0 0 .22em #fffdf8,0 .9em .9em -.5em rgba(0,0,0,.7),0 .1em .2em rgba(0,0,0,.5)}
+.cardface.front.win{outline:none;box-shadow:inset 0 0 0 .06em rgba(0,0,0,.28),0 0 0 .18em var(--gold),0 0 1.4em var(--gold),0 0 2.8em rgba(255,206,74,.5)!important}
+.cardwrap.dimmed{filter:grayscale(.5) brightness(.5)}
+.deck-stack i{border:none;border-radius:4px;background:#120a22 url('/assets/cards/back-default.png') center/calc(100% - 4px) calc(100% - 4px) no-repeat;box-shadow:inset 0 0 0 2px #f4efe4,0 2px 4px rgba(0,0,0,.6)}
+
+/* =====================================================================
+   CHIPS ON THE FELT — denomination stacks with contact shadows
+   ===================================================================== */
+.potchips,.rest-stack{display:none!important}
+.table-chips{position:absolute;inset:0;z-index:12;pointer-events:none}
+.chipstack{position:absolute;width:0;height:0}
+.chipstack .cs-shadow{position:absolute;left:calc(var(--cs) * .24);top:calc(var(--cs) * -.08);width:calc(var(--cs) * 2.5);height:calc(var(--cs) * .75);
+  transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(0,0,0,.72),rgba(0,0,0,.35) 60%,transparent);filter:blur(1px)}
+.chipstack .cs-col{position:absolute;width:0;height:0}
+.chipstack .cs-col img{position:absolute;left:0;width:var(--cs);height:var(--cs);image-rendering:auto;
+  filter:drop-shadow(0 1px 0 rgba(0,0,0,.55));-webkit-user-drag:none}
+.chipstack .cs-label{position:absolute;left:calc(var(--cs) * .24);top:calc(var(--cs) * .32);transform:translateX(-50%);
+  font-family:'VT323',monospace;font-size:19px;line-height:1;color:#ffe27a;white-space:nowrap;
+  padding:2px 8px 1px;border-radius:10px;background:rgba(6,3,14,.82);border:1px solid rgba(255,206,74,.45);
+  text-shadow:0 0 6px rgba(255,206,74,.5);font-variant-numeric:tabular-nums}
+.chipstack.bet-pile{animation:pileIn .32s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes pileIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+/* flying chips are the real chip art now */
+img.flychip{width:26px;height:26px;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(0 4px 4px rgba(0,0,0,.55))}
+img.flychip::before{display:none}
+
+/* =====================================================================
+   DISCORD ACTIVITY
+   ===================================================================== */
+.discord-gate{position:fixed;inset:0;z-index:9600;display:grid;place-content:center;justify-items:center;gap:18px;
+  background:radial-gradient(900px 600px at 50% 55%,rgba(110,50,180,.35),transparent 70%),#07030f;text-align:center;padding:24px}
+.dg-logo{width:min(70vw,360px);image-rendering:auto;filter:drop-shadow(0 0 18px rgba(157,78,221,.6));animation:netpulse 1.6s infinite}
+.dg-msg{font-family:'VT323',monospace;font-size:22px;color:#d9c8ff;letter-spacing:1px}
+.dg-msg.err{color:#ff8297;max-width:420px}
+.gbtn.invite{border-color:#5865f2;color:#fff;background:linear-gradient(180deg,#5865f2,#3b44c4);box-shadow:0 0 16px rgba(88,101,242,.55)}
+.discord-quick{width:100%;margin-top:12px}
+.real-avatar{border-radius:50%;object-fit:cover;image-rendering:auto!important;border:2px solid var(--flame,var(--violet));
+  box-shadow:0 0 14px var(--flame,var(--violet))}
+.seat .spritebox .real-avatar{width:72px!important;height:72px!important;max-height:none!important;margin-top:6px}
+.seat.you .spritebox .real-avatar{width:84px!important;height:84px!important}
+.seatrow .real-avatar{width:34px;height:34px}
+.sitout-banner{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:40;padding:8px 16px;border-radius:20px;
+  background:rgba(8,4,20,.88);border:1.5px solid var(--neon);color:#d6ffe8;font-family:'VT323',monospace;font-size:20px;
+  box-shadow:0 0 18px rgba(57,255,139,.35);white-space:nowrap;animation:screenIn .4s both}

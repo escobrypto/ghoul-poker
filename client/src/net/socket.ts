@@ -6,6 +6,7 @@
 // all decisions live server-side.
 // ============================================================================
 import { io, Socket } from 'socket.io-client';
+import { discordInstanceId } from '../discord/discord';
 import type {
   PublicTable, HandResult, RoomInfo, ProfilePayload, AuthResult, ActionType,
 } from './protocol';
@@ -80,6 +81,15 @@ export class GhoulSocket {
           this.handlers.onProfile?.(res.profile);
         }
         this.setStatus('online');
+        // Discord Activity: always sit at this voice channel's table
+        const inst = discordInstanceId();
+        if (inst) {
+          this.sock.emit('room:discord', { instanceId: inst }, (r: any) => {
+            if (r?.code) { try { sessionStorage.setItem('ghoul_room', r.code); } catch { /* */ } }
+            else this.handlers.onError?.(r?.error || 'Could not join the voice table');
+          });
+          return;
+        }
         // auto-rejoin a room we were in (server keeps the seat through grace window)
         const lastRoom = sessionStorage.getItem('ghoul_room');
         if (lastRoom) this.joinRoom(lastRoom, () => {});

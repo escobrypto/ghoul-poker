@@ -18,7 +18,7 @@ export interface Profile {
 
 export interface PromptInfo { need: number; minRaise: number; maxRaise: number; strength: number; }
 
-export interface ChipFlight { key: number; from: number; to: number; /* -1 = pot */ color: number; }
+export interface ChipFlight { key: number; from: number; to: number; /* -1 = pot */ color: number; fromBet?: boolean; toBet?: boolean; }
 
 let uid = 1;
 const nextId = () => uid++;

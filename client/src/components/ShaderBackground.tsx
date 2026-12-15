@@ -80,8 +80,12 @@ attribute vec2 a_pos;
 void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }
 `;
 
-export default function ShaderBackground() {
+export default function ShaderBackground({ paused = false }: { paused?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // the table scene fully covers this layer, so in-game we freeze it on its
+  // last frame — frees the GPU for the stuff you actually look at
+  const pausedRef = useRef(paused);
+  const ctl = useRef<{ start: () => void; stop: () => void } | null>(null);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -134,7 +138,7 @@ export default function ShaderBackground() {
     let raf = 0; const t0 = performance.now();
     let running = true;
     const render = () => {
-      if (!running) return;
+      if (!running || pausedRef.current) return;
       const t = (performance.now() - t0) / 1000;
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, t);
@@ -142,11 +146,16 @@ export default function ShaderBackground() {
       raf = requestAnimationFrame(render);
     };
     render();
+    ctl.current = {
+      start: () => { cancelAnimationFrame(raf); if (running) render(); },
+      stop: () => cancelAnimationFrame(raf),
+    };
 
     // pause when tab hidden (battery/thermal)
     const onVis = () => {
       running = !document.hidden;
-      if (running) render(); else cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf);
+      if (running) render();
     };
     document.addEventListener('visibilitychange', onVis);
 
@@ -155,9 +164,15 @@ export default function ShaderBackground() {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVis);
+      ctl.current = null;
       gl.deleteProgram(prog); gl.deleteShader(vs); gl.deleteShader(fs); gl.deleteBuffer(buf);
     };
   }, []);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (paused) ctl.current?.stop(); else ctl.current?.start();
+  }, [paused]);
 
   return <canvas ref={ref} className="shader-bg" aria-hidden="true" />;
 }

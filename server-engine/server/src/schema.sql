@@ -70,3 +70,6 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at  TIMESTAMPTZ NOT NULL DEFAULT now() + interval '30 days'
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_account ON sessions(account_id);
+
+-- Discord Activity sign-in: profile picture shown at the table
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS avatar_url TEXT;

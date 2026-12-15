@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PromptInfo } from '../hooks/useGhoulPoker';
 import { ActionType } from '../engine/table';
 import { avatarSrc } from '../data/ghouls';
+import TurnRing, { type TurnClock } from './TurnRing';
+import TweenNumber from './TweenNumber';
 
 interface Props {
   isIdle: boolean;
@@ -13,36 +15,30 @@ interface Props {
   onAct: (a: ActionType, amt?: number) => void;
   allInActive?: boolean;
   hideDeal?: boolean;
+  /** server-synced clock, only when it's YOUR turn */
+  clock?: TurnClock | null;
+  /** action tapped, awaiting the server */
+  pending?: ActionType | null;
 }
 
-export default function ActionBar({ isIdle, prompt, status, youStack, pot, onDeal, onAct, allInActive, hideDeal }: Props) {
+export default function ActionBar({ isIdle, prompt, status, youStack, pot, onDeal, onAct, allInActive, hideDeal, clock, pending }: Props) {
   const [raise, setRaise] = useState(0);
-  const [timer, setTimer] = useState(15);
-  const intRef = useRef<number | null>(null);
 
-  const active = !!prompt;
+  // buttons are live only on your turn AND when nothing is in flight
+  const active = !!prompt && !pending;
   const need = prompt?.need ?? 0;
+  const turnKey = clock?.key ?? null;
 
+  // reset the raise slider once per NEW turn — not on every snapshot, so
+  // a chat message or a reconnect can't yank the slider out from under you
   useEffect(() => {
     if (prompt) setRaise(prompt.minRaise);
-  }, [prompt]);
-
-  useEffect(() => {
-    if (!prompt) { if (intRef.current) clearInterval(intRef.current); setTimer(15); return; }
-    setTimer(15);
-    intRef.current = window.setInterval(() => {
-      setTimer((t) => {
-        if (t <= 1) {
-          clearInterval(intRef.current!);
-          onAct(need > 0 ? 'fold' : 'call');
-          return 15;
-        }
-        return t - 1;
-      });
-    }, 1000);
-    return () => { if (intRef.current) clearInterval(intRef.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prompt]);
+  }, [turnKey]);
+
+  // NOTE: no client-side auto-act. The server owns the clock and acts on
+  // timeout; the client only draws it. (Old client folded you at 15s while
+  // the server allowed 20s.)
 
   // hotkeys
   useEffect(() => {
@@ -50,40 +46,44 @@ export default function ActionBar({ isIdle, prompt, status, youStack, pot, onDea
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (isIdle && (e.key === 'd' || e.key === ' ')) onDeal();
       if (!active) return;
-      if (e.key === 'f') onAct('fold');
-      if (e.key === 'c') onAct('call');
-      if (e.key === 'r') onAct('raise', raise);
+      if (e.key === 'f') press('fold');
+      if (e.key === 'c') press('call');
+      if (e.key === 'r') press('raise', raise);
     };
     addEventListener('keydown', h);
     return () => removeEventListener('keydown', h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, isIdle, raise, onAct, onDeal]);
 
   const quick = (q: number) => {
     if (!prompt) return;
-    const target = Math.min(prompt.maxRaise, need + Math.round(pot * q) + (youStack - youStack));
-    setRaise(Math.max(prompt.minRaise, Math.min(prompt.maxRaise, target + need)));
+    // raise TO = what it costs to call now + q × (pot after you call)
+    const youBet = prompt.maxRaise - youStack;
+    const toCall = youBet + need;
+    const target = toCall + Math.round((pot + need) * q);
+    setRaise(Math.max(prompt.minRaise, Math.min(prompt.maxRaise, target)));
   };
 
-  const timerPct = (timer / 15) * 100;
+  const press = (a: ActionType, amt?: number) => { if (active) onAct(a, amt); };
 
   return (
-    <div className="actionbar">
-      <div className="statusline">{status}{prompt && <span className="read"> · Read: {(prompt.strength * 100) | 0}% to win</span>}</div>
+    <div className={`actionbar${prompt ? ' yourturn' : ''}${pending ? ' is-pending' : ''}`}>
+      <div className="statusline">{status}{prompt && prompt.strength > 0 && <span className="read"> · Read: {(prompt.strength * 100) | 0}% to win</span>}</div>
       <div className="youtag">
         <span className="av"><img src={avatarSrc('YOU')} className="ghoul-img" alt="you" /></span>
         <span className="nm">YOU</span>
-        <span className="st">◈ {youStack.toLocaleString()}</span>
+        <TweenNumber className="st" value={youStack} prefix="◈ " />
       </div>
       <div className="btnrow">
         {!hideDeal && <button className="gbtn deal" disabled={!isIdle} onClick={onDeal}>DEAL</button>}
-        <button className="gbtn fold" disabled={!active} onClick={() => onAct('fold')}>FOLD <small>F</small></button>
-        <button className="gbtn call" disabled={!active} onClick={() => onAct('call')}>
-          {need > 0 ? `CALL ◈${Math.min(need, youStack)}` : 'CHECK'} <small>C</small>
+        <button className={`gbtn fold${pending === 'fold' ? ' sent' : ''}`} disabled={!active} onClick={() => press('fold')}>FOLD <small className="hk">F</small></button>
+        <button className={`gbtn call${pending === 'call' ? ' sent' : ''}`} disabled={!active} onClick={() => press('call')}>
+          {need > 0 ? `CALL ◈${Math.min(need, youStack)}` : 'CHECK'} <small className="hk">C</small>
         </button>
-        <button className="gbtn raise" disabled={!active || youStack <= need} onClick={() => onAct('raise', raise)}>
+        <button className={`gbtn raise${pending === 'raise' ? ' sent' : ''}`} disabled={!active || youStack <= need} onClick={() => press('raise', raise)}>
           RAISE TO <small>◈{raise.toLocaleString()}</small>
         </button>
-        <button className={`gbtn allin${allInActive ? ' danger' : ''}`} disabled={!active} onClick={() => onAct('raise', youStack + (need > 0 ? need : 0))}>
+        <button className={`gbtn allin${allInActive ? ' danger' : ''}`} disabled={!active} onClick={() => press('raise', prompt?.maxRaise ?? youStack)}>
           ALL IN <small>◈{youStack.toLocaleString()}</small>
         </button>
         <div className="quickbets">
@@ -102,10 +102,8 @@ export default function ActionBar({ isIdle, prompt, status, youStack, pot, onDea
           <span className="raiseval">◈ {raise.toLocaleString()}</span>
         </div>
         <div className="timerwrap">
-          <div className={`timer${timer <= 5 ? ' warn' : ''}`} style={{ ['--p' as string]: `${timerPct}%` }}>
-            <span>{timer}</span>
-          </div>
-          <span className="tb-label">TIME BANK</span>
+          <TurnRing clock={prompt ? clock ?? null : null} />
+          <span className="tb-label">{prompt ? 'YOUR CLOCK' : 'WAITING'}</span>
         </div>
       </div>
     </div>

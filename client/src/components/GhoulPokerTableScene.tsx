@@ -8,6 +8,10 @@ import AllInCinematic from './AllInCinematic';
 import { TableLightning, SmokeLayer } from './FX';
 import { seatLayout } from '../data/ghouls';
 import { useStageScale } from '../hooks/useStageScale';
+import TweenNumber from './TweenNumber';
+import ChipStack from './ChipStack';
+import { POT_PILE, betSpot } from '../data/tableGeometry';
+import type { TurnClock } from './TurnRing';
 
 // The play stage is authored at this fixed size and scaled as ONE unit to fit
 // any viewport (see useStageScale). Room dressing stays full-bleed behind it.
@@ -24,15 +28,18 @@ interface Props {
   winBurst: { seat: number; xp: number; key: number } | null;
   allInCinematic: { seat: number; name: string; key: number } | null;
   onCardFlip?: () => void;
+  turnClock?: TurnClock | null;
+  avatars?: Record<number, string>;
 }
 
-export default function GhoulPokerTableScene({ state, winners, winningCards, bubble, chipFlights, potPulse, winBurst, allInCinematic, onCardFlip }: Props) {
+export default function GhoulPokerTableScene({ state, winners, winningCards, bubble, chipFlights, potPulse, winBurst, allInCinematic, onCardFlip, turnClock, avatars }: Props) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const stageScale = useStageScale(sceneRef, STAGE_W, STAGE_H, 1.45);
   const maxStack = Math.max(...state.players.map((p) => p.stack), 1);
-  // real money on the table: show the denomination chips the pot contains
-  const DENOMS: [number, string][] = [[1000, 'chip-1k'], [500, 'chip-500'], [100, 'chip-100'], [25, 'chip-25'], [5, 'chip-5']];
-  const potDenoms = DENOMS.filter(([v]) => state.pot >= v).map(([, img]) => img);
+  // chips physically on the felt: what's already been collected sits in the
+  // middle, each player's live bet sits in front of them until the street ends
+  const liveBets = state.players.reduce((a, p) => a + p.bet, 0);
+  const collected = Math.max(0, state.pot - liveBets);
 
   // Only the most recently dealt street should stagger-animate. flop=3 cards (idx0-2),
   // turn=4th, river=5th. Cards already on the board before this street don't re-deal.
@@ -65,13 +72,26 @@ export default function GhoulPokerTableScene({ state, winners, winningCards, bub
 
         <div className="pot">
           <div className="pot-lbl">💀 POT 💀</div>
-          <div className={`pot-amt${allInCinematic ? ' allin-pulse' : ''}`} key={potPulse} data-pulse={potPulse > 0}>{state.pot.toLocaleString()}</div>
+          {/* pulse restarts by flipping between two identical keyframe classes —
+              no remount, so the number keeps tweening through the pulse */}
+          <div className={`pot-amt${allInCinematic ? ' allin-pulse' : ''}${potPulse > 0 ? (potPulse % 2 ? ' land-a' : ' land-b') : ''}`}>
+            <TweenNumber value={state.pot} />
+          </div>
         </div>
-        <div className="potchips">
-          {potDenoms.map((img) => (
-            <img key={img} src={`/assets/chips/${img}.png`} alt="" className="denom" />
-          ))}
-        </div>
+      </div>
+
+      {/* ===== CHIPS ON THE FELT ===== */}
+      <div className="table-chips">
+        <ChipStack amount={collected} size={34} className="pot-pile"
+          style={{ left: `${POT_PILE.x}%`, top: `${POT_PILE.y}%` }} />
+        {state.players.map((p, i) => {
+          if (p.bet <= 0) return null;
+          const spot = betSpot(layout[i] ?? layout[0]);
+          return (
+            <ChipStack key={p.id} amount={p.bet} size={28} label className="bet-pile"
+              style={{ left: `${spot.x}%`, top: `${spot.y}%` }} />
+          );
+        })}
       </div>
 
         {/* the board is SACRED — its own stage layer, above every seat/avatar */}
@@ -115,6 +135,8 @@ export default function GhoulPokerTableScene({ state, winners, winningCards, bub
           seatDealOffset={i * 2}
           onCardFlip={onCardFlip}
           allIn={allInCinematic?.seat === i}
+          clock={turnClock}
+          avatarUrl={avatars?.[p.id] ?? null}
         />
       ))}
 

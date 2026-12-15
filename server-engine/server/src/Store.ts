@@ -81,6 +81,10 @@ export interface Store {
   register(currentAccountId: number | null, username: string, password: string): Promise<AuthOutcome>;
   login(username: string, password: string): Promise<AuthOutcome>;
   logout(sessionToken: string): Promise<void>;
+  /** sign in through an external identity (Discord today). Creates the account on
+   *  first visit; refreshes display name + avatar every time. Returns a game session. */
+  loginWithProvider(provider: string, key: string, displayName: string, avatarUrl: string | null): Promise<AuthOutcome>;
+  getAvatar(id: number): Promise<string | null>;
 }
 
 type LeaderRow = { id: number; name: string; level: number; xp: number; handsWon: number; founder: boolean; founderNumber: number | null };
@@ -150,6 +154,25 @@ export class MemoryStore implements Store {
 
   async logout(sessionToken: string): Promise<void> { this.sessions.delete(sessionToken); }
 
+  private avatars = new Map<number, string>();
+  async loginWithProvider(provider: string, key: string, displayName: string, avatarUrl: string | null): Promise<AuthOutcome> {
+    const pk = `${provider}:${key}`;
+    let p = this.providers.get(pk);
+    if (!p) {
+      const acc = await this.authenticate(undefined, displayName);
+      p = { accountId: acc.id, secret: '' };
+      this.providers.set(pk, p);
+      this.registered.add(acc.id);
+    }
+    const acc = this.byId.get(p.accountId)!;
+    acc.name = sanitizeName(displayName, acc.name);
+    if (avatarUrl) this.avatars.set(acc.id, avatarUrl); else this.avatars.delete(acc.id);
+    const sessionToken = newSessionToken();
+    this.sessions.set(sessionToken, acc.id);
+    return { ok: true, account: acc, sessionToken };
+  }
+  async getAvatar(id: number): Promise<string | null> { return this.avatars.get(id) ?? null; }
+
   async getProfile(id: number): Promise<ProfilePayload | null> {
     const a = this.byId.get(id); if (!a) return null;
     return {
@@ -157,6 +180,7 @@ export class MemoryStore implements Store {
       chips: a.chips, handsPlayed: a.handsPlayed, handsWon: a.handsWon,
       founder: a.founder, founderNumber: a.founderNumber,
       registered: this.registered.has(a.id),
+      avatarUrl: this.avatars.get(a.id) ?? null,
     };
   }
 

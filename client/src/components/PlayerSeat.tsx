@@ -1,6 +1,9 @@
 import { Player } from '../engine/table';
 import { avatarSrc, flameFor, seatLayout } from '../data/ghouls';
 import CryptoCard from './CryptoCard';
+import TweenNumber from './TweenNumber';
+import TurnRing, { type TurnClock } from './TurnRing';
+import { avatarUrl as proxyAvatar } from '../discord/discord';
 
 interface Props {
   player: Player;
@@ -32,18 +35,19 @@ interface Props {
   seatDealOffset: number;   // stagger so cards deal one-at-a-time around the table
   onCardFlip?: () => void;
   allIn?: boolean;          // this player is the all-in cinematic subject
+  clock?: TurnClock | null; // server action clock, only on the acting seat
+  avatarUrl?: string | null; // real profile picture (Discord); falls back to the ghoul roster
 }
 
 export default function PlayerSeat({
   player, index, total, isButton, isActive, isWinner, showdown, winningCards, bubble, action, maxStack, winBurstXp,
-  seatDealOffset, onCardFlip, allIn,
+  seatDealOffset, onCardFlip, allIn, clock, avatarUrl,
 }: Props) {
   const pos = seatLayout(total)[index];
+  const realAvatar = proxyAvatar(avatarUrl);
   const flame = flameFor(player.name);
   const reveal = player.you || showdown;
   const stackPct = Math.min(100, (player.stack / maxStack) * 100);
-  // resting chip stack height scales with stack size (cosmetic)
-  const restChips = Math.max(2, Math.min(7, Math.round((player.stack / maxStack) * 7)));
 
   return (
     <div
@@ -56,10 +60,14 @@ export default function PlayerSeat({
         {action && <div className={`paction show ${action.kind}`}>{action.label}</div>}
         <div className="seat-aura" />
         <div className="spritebox">
-          <img src={avatarSrc(player.name)} alt={player.name} className="ghoul-img" />
+          {realAvatar
+            ? <img src={realAvatar} alt="" className="ghoul-img real-avatar" draggable={false}
+                onError={(e) => { const t = e.currentTarget; t.onerror = null; t.classList.remove('real-avatar'); t.src = avatarSrc(player.name); }} />
+            : <img src={avatarSrc(player.name)} alt="" className="ghoul-img" draggable={false} />}
+          {isActive && clock && <TurnRing clock={clock} size={54} showNumber={false} className="seat-ring" />}
         </div>
         <div className="pname">{player.name}</div>
-        <div className="pchips">{player.stack.toLocaleString()}</div>
+        <TweenNumber className="pchips" value={player.stack} />
         <div className="pbar"><i style={{ width: `${stackPct}%` }} /></div>
         <div className="holecards">
           {player.cards.map((c, i) => (
@@ -76,12 +84,6 @@ export default function PlayerSeat({
           ))}
         </div>
         <div className="dealerbtn">D</div>
-      </div>
-      {/* resting chip stack beside the seat */}
-      <div className="rest-stack">
-        {Array.from({ length: restChips }, (_, i) => (
-          <i key={i} className={`rchip chip-${i % 3}`} style={{ bottom: `${i * 4}px` }} />
-        ))}
       </div>
     </div>
   );

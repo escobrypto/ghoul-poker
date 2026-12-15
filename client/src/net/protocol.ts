@@ -16,6 +16,7 @@ export interface PublicSeat {
   isYou: boolean;
   isTurn: boolean;
   isButton: boolean;
+  avatar?: string | null;
 }
 
 export interface PublicTable {
@@ -29,6 +30,8 @@ export interface PublicTable {
   handNo: number;
   turnSeatId: number | null;
   turnEndsAt: number | null;
+  serverNow?: number;      // server clock at emit (skew-proof timer)
+  turnMs?: number | null;  // full action-clock length
 }
 
 export interface HandResult {
@@ -43,7 +46,7 @@ export interface RoomInfo {
   code: string;
   hostId: number;
   isPublic: boolean;
-  players: { id: number; name: string; ready: boolean; connected: boolean; isBot?: boolean }[];
+  players: { id: number; name: string; ready: boolean; connected: boolean; isBot?: boolean; avatar?: string | null }[];
   started: boolean;
   maxSeats: number;
 }
@@ -60,6 +63,7 @@ export interface ProfilePayload {
   founder: boolean;
   founderNumber: number | null;
   registered: boolean;
+  avatarUrl?: string | null;
 }
 
 export interface AuthResult {

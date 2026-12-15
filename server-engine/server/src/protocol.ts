@@ -21,6 +21,7 @@ export interface PublicSeat {
   isYou: boolean;
   isTurn: boolean;
   isButton: boolean;
+  avatar?: string | null;   // real profile picture (Discord), else client uses the ghoul roster
 }
 
 /** The redacted table view streamed to a single client each update. */
@@ -36,6 +37,8 @@ export interface PublicTable {
   // whose turn + how long they have (server-authoritative timer)
   turnSeatId: number | null;
   turnEndsAt: number | null; // epoch ms; client renders a cosmetic countdown
+  serverNow?: number;         // server clock at emit — lets clients ignore their own clock skew
+  turnMs?: number | null;     // full length of the action clock (for the timer ring)
 }
 
 /** Result of a finished hand, for the win cinematic + history. */
@@ -53,7 +56,7 @@ export interface RoomInfo {
   code: string;
   hostId: number;
   isPublic: boolean;
-  players: { id: number; name: string; ready: boolean; connected: boolean; isBot?: boolean }[];
+  players: { id: number; name: string; ready: boolean; connected: boolean; isBot?: boolean; avatar?: string | null }[];
   started: boolean;
   maxSeats: number;
 }
@@ -66,7 +69,8 @@ export interface ClientToServer {
   'auth:logout': (p: { token: string }, ack?: (r: { ok: boolean }) => void) => void;
   'room:create': (p: { isPublic: boolean }, ack: (r: { code: string } | { error: string }) => void) => void;
   'room:join': (p: { code: string }, ack: (r: { ok: true } | { error: string }) => void) => void;
-  'room:quickplay': (ack: (r: { code: string } | { error: string }) => void) => void;  'room:addBot': (...args: any[]) => void;
+  'room:quickplay': (ack: (r: { code: string } | { error: string }) => void) => void;
+  'room:discord': (p: { instanceId: string }, ack: (r: { code: string } | { error: string }) => void) => void;  'room:addBot': (...args: any[]) => void;
   'room:removeBot': (p: { botId: number }) => void;
 
   'room:ready': (p: { ready: boolean }) => void;
@@ -110,4 +114,5 @@ export interface ProfilePayload {
   founder: boolean;        // GENESIS GHOUL — one of the first 100 registered players
   founderNumber: number | null; // 1..100
   registered: boolean;     // has a real account (username/password or future providers)
+  avatarUrl?: string | null; // Discord avatar when signed in through Discord
 }

@@ -11,7 +11,7 @@ import type { PublicTable, PublicSeat } from './protocol.js';
 export function redactTableFor(
   state: TableState,
   viewerId: number,
-  meta: { roomCode: string; handNo: number; turnEndsAt: number | null; connected: Set<number> },
+  meta: { roomCode: string; handNo: number; turnEndsAt: number | null; turnMs?: number; connected: Set<number>; avatars?: Map<number, string> },
 ): PublicTable {
   const showdown = state.stage === 'showdown';
   // A turn is only "open" for client action when the server has armed the turn
@@ -38,6 +38,7 @@ export function redactTableFor(
       allin: p.allin,
       cards,
       connected: meta.connected.has(p.id),
+      avatar: meta.avatars?.get(p.id) ?? null,
       isYou,
       isTurn: turnOpen && i === state.turn,
       isButton: i === state.button,
@@ -55,5 +56,8 @@ export function redactTableFor(
     handNo: meta.handNo,
     turnSeatId: turnOpen && turnSeat ? turnSeat.id : null,
     turnEndsAt: meta.turnEndsAt,
+    // clock-skew-proof timer: client computes remaining = turnEndsAt - serverNow
+    serverNow: Date.now(),
+    turnMs: meta.turnMs ?? null,
   };
 }

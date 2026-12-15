@@ -13,39 +13,93 @@ interface Props {
 }
 
 // ---------------------------------------------------------------------------
-// CARD v2 — neon traditional suits (Card Designs sheet). Cards are built in
-// layers: programmatic frame/indices/pips (crisp at any stage scale) + cropped
-// sheet art for suit glyphs and the skull card back. Face art (A/K/Q/J
-// renders) drops in later without touching this component's logic.
+// CARD v4 — a real deck. Ivory faces, red/black suits, traditional pip
+// layouts for 2-10, one big pip on aces, and the Ghoul Gang portraits as the
+// court cards (K = Ghoul King, Q = Degen Oracle, J = River Rat). Everything
+// is drawn as one SVG on a 58x82 grid so it stays crisp at any table scale.
 // ---------------------------------------------------------------------------
-// clean bold silhouettes for pips/indices — ornate art only where it's BIG (ace centers)
 const SUIT_PATH: Record<string, string> = {
-  h: 'M50 90 C22 64 6 45 6 29 C6 15 17 6 30 6 C39 6 47 11 50 19 C53 11 61 6 70 6 C83 6 94 15 94 29 C94 45 78 64 50 90 Z',
-  d: 'M50 4 L90 50 L50 96 L10 50 Z',
-  s: 'M50 4 C66 26 90 40 90 60 C90 74 80 83 68 83 C62 83 56 80 53 75 C54 83 58 90 64 96 L36 96 C42 90 46 83 47 75 C44 80 38 83 32 83 C20 83 10 74 10 60 C10 40 34 26 50 4 Z',
-  c: 'M50 8 a15 15 0 1 0 0.1 0 Z M29 42 a15 15 0 1 0 0.1 0 Z M71 42 a15 15 0 1 0 0.1 0 Z M45 56 C45 72 41 84 34 93 L66 93 C59 84 55 72 55 56 Z',
+  h: 'M50 92 C24 68 4 50 4 30 C4 15 15 5 29 5 C38 5 46 10 50 19 C54 10 62 5 71 5 C85 5 96 15 96 30 C96 50 76 68 50 92 Z',
+  d: 'M50 2 L86 50 L50 98 L14 50 Z',
+  s: 'M50 3 C64 24 94 39 94 61 C94 75 84 84 71 84 C63 84 57 80 54 74 C55 83 59 91 66 97 L34 97 C41 91 45 83 46 74 C43 80 37 84 29 84 C16 84 6 75 6 61 C6 39 36 24 50 3 Z',
+  c: 'M50 4 a18 18 0 1 0 0.1 0 Z M25 38 a18 18 0 1 0 0.1 0 Z M75 38 a18 18 0 1 0 0.1 0 Z M44 52 L56 52 C56 72 60 86 68 97 L32 97 C40 86 44 72 44 52 Z',
 };
 
-const SUITS: Record<string, { img: string; color: string; glow: string }> = {
-  s: { img: '/assets/cards/suit-spade.png',   color: '#b06dff', glow: 'rgba(157,78,221,.55)' },
-  h: { img: '/assets/cards/suit-heart.png',   color: '#ff4d6d', glow: 'rgba(255,77,109,.5)' },
-  c: { img: '/assets/cards/suit-club.png',    color: '#2ee6a8', glow: 'rgba(46,230,168,.5)' },
-  d: { img: '/assets/cards/suit-diamond.png', color: '#ff5bd1', glow: 'rgba(255,91,209,.5)' },
+const RED = new Set(['h', 'd']);
+
+const COURT: Record<string, string> = {
+  K: '/assets/avatars/ghoul-king.png',
+  Q: '/assets/avatars/degen-oracle.png',
+  J: '/assets/avatars/river-rat.png',
 };
 
-// classic pip coordinates (percent of pip field; true = rendered upside-down)
-type Pip = [number, number, boolean?];
-const PIPS: Record<string, Pip[]> = {
-  '2': [[50, 22], [50, 78, true]],
-  '3': [[50, 20], [50, 50], [50, 80, true]],
-  '4': [[31, 22], [69, 22], [31, 78, true], [69, 78, true]],
-  '5': [[31, 22], [69, 22], [50, 50], [31, 78, true], [69, 78, true]],
-  '6': [[31, 22], [69, 22], [31, 50], [69, 50], [31, 78, true], [69, 78, true]],
-  '7': [[31, 22], [69, 22], [50, 36], [31, 50], [69, 50], [31, 78, true], [69, 78, true]],
-  '8': [[31, 22], [69, 22], [50, 36], [31, 50], [69, 50], [50, 64, true], [31, 78, true], [69, 78, true]],
-  '9': [[31, 20], [69, 20], [31, 41], [69, 41], [50, 50], [31, 59, true], [69, 59, true], [31, 80, true], [69, 80, true]],
-  'T': [[31, 20], [69, 20], [50, 30], [31, 41], [69, 41], [31, 59, true], [69, 59, true], [50, 70, true], [31, 80, true], [69, 80, true]],
+// classic pip positions on a 3x(0..1) field: [column 0|1|2, row 0..1]
+const PIPS: Record<string, [number, number][]> = {
+  '2': [[1, 0], [1, 1]],
+  '3': [[1, 0], [1, 0.5], [1, 1]],
+  '4': [[0, 0], [2, 0], [0, 1], [2, 1]],
+  '5': [[0, 0], [2, 0], [1, 0.5], [0, 1], [2, 1]],
+  '6': [[0, 0], [2, 0], [0, 0.5], [2, 0.5], [0, 1], [2, 1]],
+  '7': [[0, 0], [2, 0], [1, 0.25], [0, 0.5], [2, 0.5], [0, 1], [2, 1]],
+  '8': [[0, 0], [2, 0], [1, 0.25], [0, 0.5], [2, 0.5], [1, 0.75], [0, 1], [2, 1]],
+  '9': [[0, 0], [2, 0], [0, 1 / 3], [2, 1 / 3], [1, 0.5], [0, 2 / 3], [2, 2 / 3], [0, 1], [2, 1]],
+  'T': [[0, 0], [2, 0], [1, 1 / 6], [0, 1 / 3], [2, 1 / 3], [0, 2 / 3], [2, 2 / 3], [1, 5 / 6], [0, 1], [2, 1]],
 };
+
+// card grid is 58 x 82
+const W = 58, H = 82;
+const PIP_X = [21.2, 29, 36.8];
+const PIP_Y0 = 12.5, PIP_Y1 = 69.5;
+
+function Pip({ d, x, y, size, flip }: { d: string; x: number; y: number; size: number; flip?: boolean }) {
+  const k = size / 100;
+  const t = `translate(${x} ${y}) ${flip ? 'rotate(180) ' : ''}translate(${-size / 2} ${-size / 2}) scale(${k})`;
+  return <path d={d} transform={t} />;
+}
+
+function Index({ rank, d, flip }: { rank: string; d: string; flip?: boolean }) {
+  return (
+    <g transform={flip ? `rotate(180 ${W / 2} ${H / 2})` : undefined}>
+      <text x={7.4} y={15.6} className={`cx-rank${rank.length > 1 ? ' two' : ''}`} textAnchor="middle">{rank}</text>
+      <Pip d={d} x={7.4} y={22.4} size={7.6} />
+    </g>
+  );
+}
+
+function CardFace({ r, s, rank }: { r: string; s: string; rank: string }) {
+  const d = SUIT_PATH[s];
+  const pips = PIPS[r];
+  const court = COURT[r];
+  const clip = `cc-${r}${s}`;
+  return (
+    <svg className="cx" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-label={`${rank}${s}`}>
+      <Index rank={rank} d={d} />
+      <Index rank={rank} d={d} flip />
+      {pips && pips.map(([c, row], i) => {
+        const y = PIP_Y0 + (PIP_Y1 - PIP_Y0) * row;
+        const size = pips.length >= 9 ? 9.4 : 10.8;
+        return <Pip key={i} d={d} x={PIP_X[c]} y={y} size={size} flip={row > 0.5} />;
+      })}
+      {r === 'A' && (
+        <>
+          <Pip d={d} x={W / 2} y={H / 2} size={s === 's' ? 30 : 26} />
+          {s === 's' && <circle cx={W / 2} cy={H / 2 - 1} r={2.3} className="cx-ace-dot" />}
+        </>
+      )}
+      {court && (
+        <g>
+          <defs><clipPath id={clip}><rect x={13.5} y={10} width={31} height={62} rx={2} /></clipPath></defs>
+          <rect x={13.5} y={10} width={31} height={62} rx={2} className="cx-courtbg" />
+          <image href={court} x={6} y={10} width={46} height={62} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clip})`} />
+          <rect x={13.5} y={10} width={31} height={62} rx={2} className="cx-courtframe" />
+          <rect x={14.9} y={11.4} width={28.2} height={59.2} rx={1.3} className="cx-courtgild" />
+          <Pip d={d} x={39.3} y={15.8} size={6.2} />
+          <Pip d={d} x={18.7} y={66.2} size={6.2} flip />
+        </g>
+      )}
+    </svg>
+  );
+}
 
 export default function CryptoCard({
   card, big, mine, faceUp = true, win, dimmed, dealIndex = 0, onFlip,
@@ -69,11 +123,8 @@ export default function CryptoCard({
   const r = card[0];
   const s = card[1] as Suit;
   const rank = r === 'T' ? '10' : r;
-  const suit = SUITS[s as string];
-  const known = !!suit && card.length >= 2;
+  const known = !!SUIT_PATH[s as string] && card.length >= 2;
   const showFront = faceUp && flipped && known;
-  const pips = PIPS[r];
-  const isFace = r === 'J' || r === 'Q' || r === 'K';
 
   return (
     <div
@@ -85,36 +136,9 @@ export default function CryptoCard({
         <div className="cardface back" />
         {known && (
           <div
-            className={`cardface front${win ? ' win' : ''}`}
-            style={{ ['--suit' as string]: suit.color, ['--suitglow' as string]: suit.glow }}
+            className={`cardface front ${RED.has(s as string) ? 'red' : 'black'}${win ? ' win' : ''}`}
           >
-            <span className="idx"><b>{rank}</b><svg viewBox="0 0 100 100"><path d={SUIT_PATH[s as string]} fill={suit.color} /></svg></span>
-            <span className="idx br"><b>{rank}</b><svg viewBox="0 0 100 100"><path d={SUIT_PATH[s as string]} fill={suit.color} /></svg></span>
-
-            {pips && (
-              <svg className="pipsvg" viewBox="0 0 100 140" preserveAspectRatio="none">
-                {pips.map(([x, y, rot], i) => {
-                  const cx = 15 + 70 * (x / 100);
-                  const cy = 18 + 104 * (y / 100);
-                  const t = `translate(${(cx - 9).toFixed(1)} ${(cy - 10).toFixed(1)}) scale(0.18 0.20)`;
-                  return (
-                    <path key={i} d={SUIT_PATH[s as string]} fill={suit.color}
-                      transform={rot ? `rotate(180 ${cx} ${cy}) ${t}` : t} />
-                  );
-                })}
-              </svg>
-            )}
-            {r === 'A' && (
-              <svg className="pipsvg" viewBox="0 0 100 140" preserveAspectRatio="none">
-                <image href={suit.img} x="27" y="43" width="46" height="54" preserveAspectRatio="xMidYMid meet" />
-              </svg>
-            )}
-            {isFace && (
-              <div className="facecenter">
-                <span className="faceletter">{r}</span>
-                <svg viewBox="0 0 100 100" className="facesuit"><path d={SUIT_PATH[s as string]} fill={suit.color} /></svg>
-              </div>
-            )}
+            <CardFace r={r} s={s as string} rank={rank} />
           </div>
         )}
       </div>

@@ -14,6 +14,8 @@ export interface AdaptedView {
   state: TableState;          // scene-shaped (viewer at players[0])
   yourSeatId: number | null;
   serverIndexOfId: Map<number, number>; // id -> ORIGINAL server seat index
+  avatars: Record<number, string>;      // id -> real profile picture (Discord)
+  seated: boolean;                      // is the viewer dealt into this hand?
 }
 
 function seatToPlayer(s: PublicSeat): Player {
@@ -64,7 +66,9 @@ export function adaptTable(t: PublicTable): AdaptedView {
     lastRaiser: -1,
   };
 
-  return { state, yourSeatId: t.seats.find((s) => s.isYou)?.id ?? null, serverIndexOfId };
+  const avatars: Record<number, string> = {};
+  for (const s of t.seats) if (s.avatar) avatars[s.id] = s.avatar;
+  return { state, yourSeatId: t.seats.find((s) => s.isYou)?.id ?? null, serverIndexOfId, avatars, seated: youIdx >= 0 };
 }
 
 /** map a server seat id to its index in the reordered (viewer-first) array */

@@ -29,6 +29,7 @@ function rowToProfile(r: any): ProfilePayload {
     handsPlayed: r.hands_played, handsWon: r.hands_won,
     founder: !!r.founder, founderNumber: r.founder_number ?? null,
     registered: !!r.registered,
+    avatarUrl: r.avatar_url ?? null,
   };
 }
 
@@ -160,6 +161,43 @@ export class PgStore implements Store {
     await this.pool.query('INSERT INTO sessions (token, account_id) VALUES ($1,$2)', [sessionToken, r.rows[0].id]);
     await this.pool.query('UPDATE accounts SET last_seen=now() WHERE id=$1', [r.rows[0].id]);
     return { ok: true, account: this.toAccount(r.rows[0]), sessionToken };
+  }
+
+  async loginWithProvider(provider: string, key: string, displayName: string, avatarUrl: string | null): Promise<AuthOutcome> {
+    const name = sanitizeName(displayName, 'Ghoul');
+    const find = () => this.pool.query(
+      `SELECT a.* FROM auth_providers p JOIN accounts a ON a.id = p.account_id
+       WHERE p.provider=$1 AND p.provider_key=$2`, [provider, key]);
+    let r = await find();
+    if (!r.rowCount) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        const legacy = `gp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+        const ins = await client.query('INSERT INTO accounts (token, name) VALUES ($1,$2) RETURNING id', [legacy, name]);
+        await client.query(
+          'INSERT INTO auth_providers (account_id, provider, provider_key, secret) VALUES ($1,$2,$3,NULL)',
+          [ins.rows[0].id, provider, key]);
+        await client.query('COMMIT');
+      } catch (e: any) {
+        await client.query('ROLLBACK');
+        if (e?.code !== '23505') throw e; // someone else created it a moment ago — fine, use theirs
+      } finally {
+        client.release();
+      }
+      r = await find();
+    }
+    const id = Number(r.rows[0].id);
+    await this.pool.query('UPDATE accounts SET name=$1, avatar_url=$2, last_seen=now() WHERE id=$3', [name, avatarUrl, id]);
+    const sessionToken = newSessionToken();
+    await this.pool.query('INSERT INTO sessions (token, account_id) VALUES ($1,$2)', [sessionToken, id]);
+    const acc = await this.pool.query('SELECT * FROM accounts WHERE id=$1', [id]);
+    return { ok: true, account: this.toAccount(acc.rows[0]), sessionToken };
+  }
+
+  async getAvatar(id: number): Promise<string | null> {
+    const r = await this.pool.query('SELECT avatar_url FROM accounts WHERE id=$1', [id]);
+    return r.rowCount ? (r.rows[0].avatar_url ?? null) : null;
   }
 
   async logout(sessionToken: string): Promise<void> {

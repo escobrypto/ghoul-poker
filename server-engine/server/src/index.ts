@@ -14,13 +14,36 @@ import { RoomManager } from './RoomManager.js';
 import { MemoryStore } from './Store.js';
 import { PgStore } from './PgStore.js';
 import type { Store } from './Store.js';
+import { handleDiscordToken, discordOrigin } from './discord.js';
 
 const PORT = Number(process.env.PORT) || 8080;
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || '*';
+// CLIENT_ORIGIN may list several origins (comma-separated). The Discord
+// Activity origin (<client id>.discordsays.com) is always allowed when set up.
+const ORIGINS = (process.env.CLIENT_ORIGIN || '*').split(',').map((o) => o.trim()).filter(Boolean);
+const dOrigin = discordOrigin();
+if (dOrigin && !ORIGINS.includes('*')) ORIGINS.push(dOrigin);
+const CORS_ORIGIN: string | string[] = ORIGINS.includes('*') ? '*' : ORIGINS;
 
-const httpServer = createServer((_req, res) => { res.writeHead(200); res.end('Ghoul Poker server alive'); });
+function corsHeaders(req: any): Record<string, string> {
+  const o = String(req.headers.origin || '');
+  const allow = CORS_ORIGIN === '*' ? '*' : (ORIGINS.includes(o) ? o : '');
+  return allow
+    ? { 'Access-Control-Allow-Origin': allow, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' }
+    : {};
+}
+
+const httpServer = createServer((req, res) => {
+  const url = (req.url || '/').split('?')[0];
+  if (url === '/api/discord/token') {
+    for (const [k, v] of Object.entries(corsHeaders(req))) res.setHeader(k, v);
+    if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
+    if (req.method === 'POST') { void handleDiscordToken(req, res, store); return; }
+    res.writeHead(405); res.end(); return;
+  }
+  res.writeHead(200); res.end('Ghoul Poker server alive');
+});
 const io = new Server<ClientToServer, ServerToClient>(httpServer, {
-  cors: { origin: CLIENT_ORIGIN, methods: ['GET', 'POST'] },
+  cors: { origin: CORS_ORIGIN, methods: ['GET', 'POST'] },
 });
 
 // Persistence: Postgres in production (DATABASE_URL set), in-memory for local dev.
@@ -40,7 +63,7 @@ async function initStore(): Promise<Store> {
 const rooms = new RoomManager();
 
 // socketId -> { accountId, name, roomCode } for routing redacted state
-interface Session { accountId: number; name: string; roomCode?: string; }
+interface Session { accountId: number; name: string; roomCode?: string; avatar?: string | null; }
 const sessions = new Map<string, Session>();
 // accountId -> socketId, so a room can push state to the right live socket
 const liveSocket = new Map<number, string>();
@@ -56,7 +79,7 @@ function emitFactoryFor(code: string) {
       const room = rooms.get(code); if (!room) return;
       io.to(code).emit('room:info', {
         code, hostId: room.hostId, isPublic: room.isPublic, started: room.started, maxSeats: room.maxSeats,
-        players: room.members.map((m) => ({ id: m.id, name: m.name, ready: m.ready, connected: m.connected, isBot: !!m.isBot })),
+        players: room.members.map((m) => ({ id: m.id, name: m.name, ready: m.ready, connected: m.connected, isBot: !!m.isBot, avatar: m.avatar ?? null })),
       });
     },
     chat: (name: string, msg: string) => io.to(code).emit('chat', { id: 0, name, msg }),
@@ -107,7 +130,7 @@ const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 io.on('connection', (socket) => {
   socket.on('auth', async ({ token, name }, ack) => {
     const acc = await store.authenticate(token, name);
-    sessions.set(socket.id, { accountId: acc.id, name: acc.name });
+    sessions.set(socket.id, { accountId: acc.id, name: acc.name, avatar: await store.getAvatar(acc.id).catch(() => null) });
     liveSocket.set(acc.id, socket.id);
     const profile = await store.getProfile(acc.id);
     ack({ ok: true, token: acc.token, profile: profile ?? undefined });
@@ -177,6 +200,16 @@ io.on('connection', (socket) => {
     joinRoom(socket, room.code, (r: any) => ack(r.code ? { ok: true } : r));
   });
 
+  // Discord Activity: everyone in the same voice-channel activity shares one table.
+  socket.on('room:discord', (p: any, ack: any) => {
+    const s = sessions.get(socket.id); if (!s) return ack?.({ error: 'Not authenticated' });
+    const instanceId = String(p?.instanceId ?? '').slice(0, 120);
+    if (!/^[\w:.-]{4,120}$/.test(instanceId)) return ack?.({ error: 'Bad activity instance' });
+    let room = rooms.forInstance(instanceId);
+    if (!room) { room = rooms.create(s.accountId, false, emitFactoryFor); rooms.bindInstance(instanceId, room.code); }
+    joinRoom(socket, room.code, ack ?? (() => {}));
+  });
+
   socket.on('room:quickplay', (ack) => {
     const s = sessions.get(socket.id); if (!s) return ack({ error: 'Not authenticated' });
     let room = rooms.findQuickplay();
@@ -230,7 +263,7 @@ io.on('connection', (socket) => {
 function joinRoom(socket: any, code: string, ack: (r: any) => void) {
   const s = sessions.get(socket.id); if (!s) return ack({ error: 'Not authenticated' });
   const room = rooms.get(code); if (!room) return ack({ error: 'Room not found' });
-  const res = room.addMember(s.accountId, s.name);
+  const res = room.addMember(s.accountId, s.name, s.avatar ?? null);
   if ('error' in res) return ack(res);
   s.roomCode = code; socket.join(code);
   emitFactoryFor(code).roomInfo();

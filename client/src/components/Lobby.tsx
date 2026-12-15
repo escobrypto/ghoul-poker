@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { RoomInfo, ProfilePayload, LeaderRow } from '../net/protocol';
 import { avatarSrc } from '../data/ghouls';
 import Leaderboard from './Leaderboard';
+import { IN_DISCORD, openInvite, avatarUrl as proxyAvatar } from '../discord/discord';
 
 interface Props {
   profile: ProfilePayload | null;
@@ -59,13 +60,23 @@ export default function Lobby({
       <div className="lobby">
         <div className="lobby-card room">
           <div className="lobby-head">
-            <h2>ROOM <span className="rcode">{room.code}</span></h2>
-            <div className="rmeta">{room.isPublic ? 'PUBLIC' : 'PRIVATE'} · {room.players.length}/{room.maxSeats} ghouls</div>
+            {IN_DISCORD ? (
+              <>
+                <h2>VOICE <span className="rcode">TABLE</span></h2>
+                <div className="rmeta">everyone in this call sits here · {room.players.length}/{room.maxSeats} ghouls</div>
+              </>
+            ) : (
+              <>
+                <h2>ROOM <span className="rcode">{room.code}</span></h2>
+                <div className="rmeta">{room.isPublic ? 'PUBLIC' : 'PRIVATE'} · {room.players.length}/{room.maxSeats} ghouls</div>
+              </>
+            )}
           </div>
           <div className="seatlist">
             {room.players.map((p) => (
               <div key={p.id} className={`seatrow${p.ready ? ' ready' : ''}${!p.connected ? ' dim' : ''}`}>
-                <img src={avatarSrc(p.id === youId ? 'YOU' : p.name)} className="ghoul-img" alt="" />
+                <img src={proxyAvatar(p.avatar) ?? avatarSrc(p.id === youId ? 'YOU' : p.name)} className={`ghoul-img${p.avatar ? ' real-avatar' : ''}`} alt=""
+                  onError={(e) => { const t = e.currentTarget; t.onerror = null; t.classList.remove('real-avatar'); t.src = avatarSrc(p.name); }} />
                 <span className="nm">{p.name}{p.isBot ? ' 🤖' : ''}{p.id === room.hostId ? ' 👑' : ''}{p.id === youId ? ' (you)' : ''}</span>
                 {p.isBot && isHost && <button className="botx" title="Remove CPU" onClick={() => onRemoveBot(p.id)}>✕</button>}
                 <span className="rdy">{p.ready ? 'READY' : '…'}</span>
@@ -81,9 +92,18 @@ export default function Lobby({
           <div className="lobby-actions">
             <button className="gbtn call" onClick={() => onReady(!me?.ready)}>{me?.ready ? 'UNREADY' : 'READY UP'}</button>
             {isHost && <button className="gbtn deal" disabled={!canStart} onClick={onStart}>START TABLE</button>}
-            <button className="gbtn fold" onClick={onLeave}>LEAVE</button>
+            {IN_DISCORD
+              ? <button className="gbtn invite" onClick={openInvite}>INVITE</button>
+              : <button className="gbtn fold" onClick={onLeave}>LEAVE</button>}
           </div>
-          {isHost && !canStart && <div className="hint">Need at least 2 ghouls to start. Share code <b>{room.code}</b>.</div>}
+          {isHost && !canStart && (IN_DISCORD
+            ? <>
+                <button className="menu-btn quick discord-quick" onClick={() => { onAddBot(); onAddBot(); onStart(); }}>
+                  <span className="mt">DEAL ME IN 🤖</span><span className="ms">Start now vs two CPU ghouls — friends can join mid-game</span>
+                </button>
+                <div className="hint">Or tap <b>INVITE</b> to pull people from the call.</div>
+              </>
+            : <div className="hint">Need at least 2 ghouls to start. Share code <b>{room.code}</b>.</div>)}
         </div>
       </div>
     );

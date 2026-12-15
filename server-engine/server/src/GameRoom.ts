@@ -31,6 +31,8 @@ export interface RoomMember {
   stack: number;
   /** CPU opponent — negative id, engine-AI piloted, earns no XP/stats/Genesis */
   isBot?: boolean;
+  /** real profile picture (Discord sign-in); null = ghoul roster art */
+  avatar?: string | null;
 }
 
 /** CPU seats borrow the ghoul roster so they get their pixel avatars client-side */
@@ -69,19 +71,31 @@ export class GameRoom {
   }
 
   // ---- membership ----
-  addMember(id: number, name: string): { ok: true } | { error: string } {
+  addMember(id: number, name: string, avatar: string | null = null): { ok: true } | { error: string } {
     if (this.members.find((m) => m.id === id)) { // reconnect
       const m = this.members.find((x) => x.id === id)!;
       m.connected = true;
+      if (avatar) m.avatar = avatar;
       const g = this.graceTimers.get(id); if (g) { clearTimeout(g); this.graceTimers.delete(id); }
       this.pushState();
       this.emit.roomInfo();
       return { ok: true };
     }
-    if (this.started) return { error: 'Table already in play' };
-    if (this.members.length >= this.maxSeats) return { error: 'Table full' };
-    this.members.push({ id, name, connected: true, ready: false, stack: START_STACK });
+    if (this.members.length >= this.maxSeats) {
+      // a full table makes room for a human by standing up a CPU (next hand)
+      const bot = this.started ? null : [...this.members].reverse().find((m) => m.isBot);
+      if (!bot) return { error: 'Table full' };
+      this.members = this.members.filter((m) => m !== bot);
+    }
+    // LATE JOIN: a table already in play seats newcomers for the NEXT hand —
+    // friends hopping into the voice channel never get locked out. Until then
+    // they watch; redaction treats them like any non-dealt viewer (sees no cards).
+    this.members.push({ id, name, connected: true, ready: this.started, stack: START_STACK, avatar });
     this.emit.roomInfo();
+    if (this.started) {
+      this.emit.chat('TABLE', `${name} pulled up a chair — dealt in next hand.`);
+      this.pushState();
+    }
     return { ok: true };
   }
 
@@ -330,7 +344,9 @@ export class GameRoom {
   pushState() {
     if (!this.state) return;
     const connected = new Set(this.members.filter((m) => m.connected).map((m) => m.id));
-    const meta = { roomCode: this.code, handNo: this.handNo, turnEndsAt: this.turnEndsAt, connected };
+    const avatars = new Map<number, string>();
+    for (const m of this.members) if (m.avatar) avatars.set(m.id, m.avatar);
+    const meta = { roomCode: this.code, handNo: this.handNo, turnEndsAt: this.turnEndsAt, turnMs: TURN_MS, connected, avatars };
     for (const m of this.members) {
       if (!m.connected) continue;
       this.emit.table(m.id, redactTableFor(this.state, m.id, meta));

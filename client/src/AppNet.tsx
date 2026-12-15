@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 // Networked App — the production multiplayer client. Switches between the Lobby
 // and the live table based on whether a started room exists. The table scene and
 // all its components are UNCHANGED; only the data source moved to the server.
@@ -11,6 +11,7 @@ import ShaderBackground from './components/ShaderBackground';
 import { ChatPanel, HistoryPanel, Toast } from './components/Panels';
 import Lobby from './components/Lobby';
 import { ReconnectScreen, LatencyBadge } from './components/NetOverlay';
+import { IN_DISCORD, openInvite, setPresence } from './discord/discord';
 import './styles/app.css';
 
 export default function AppNet() {
@@ -20,15 +21,27 @@ export default function AppNet() {
   const [showHistory, setShowHistory] = useState(false);
 
   const inGame = !!g.room?.started && g.state.players.length > 0;
+  const you = g.state.players.find((p) => p.you);
+
+  // Discord rich presence: friends see what you're up to and can hop in
+  const humans = g.room?.players.filter((p) => !p.isBot).length ?? 1;
+  const seatsUsed = g.room?.players.length ?? 1;
+  useEffect(() => {
+    if (!IN_DISCORD) return;
+    if (inGame) setPresence(`Hand #${g.state.handNo || 1} · pot ${g.state.pot.toLocaleString()}`, `${humans} ghoul${humans === 1 ? '' : 's'} at the table`, seatsUsed, g.room?.maxSeats ?? 6);
+    else setPresence('Pulling up chairs', 'Waiting to deal', seatsUsed, g.room?.maxSeats ?? 6);
+  }, [inGame, g.state.handNo, g.state.pot, humans, seatsUsed, g.room?.maxSeats]);
 
   return (
     <>
-      <ShaderBackground />
-      <ParticleField />
+      {/* the table covers the backdrop in-game: freeze it there to free the GPU */}
+      <ShaderBackground paused={inGame} />
+      <ParticleField paused={inGame} />
       <ReconnectScreen conn={g.conn} />
-      <div className="topright-net"><LatencyBadge conn={g.conn} latency={g.latency} /></div>
+      {!inGame && <div className="topright-net"><LatencyBadge conn={g.conn} latency={g.latency} /></div>}
 
       {!inGame ? (
+        <div className="screen screen-lobby" key="lobby">
         <Lobby
           profile={g.profile}
           room={g.room}
@@ -49,17 +62,21 @@ export default function AppNet() {
           onLogout={g.logout}
           fetchLeaderboard={g.fetchLeaderboard}
         />
+        </div>
       ) : (
-        <div className="app app-immersive">
+        <div className="app app-immersive screen screen-table" key="table">
           <header className="topbar net-topbar">
             <div className="brand">
               <img src="/assets/ui/logo.png" className="topbar-logo" alt="GHOUL POKER" />
               <small className="roomtag">ROOM {g.room?.code}</small>
             </div>
             <div className="tablemeta">
-              NL HOLD'EM ◆ <b>10 / 20</b> ◆ HAND #{g.state.handNo || '—'}
+              <span className="tm-stakes">NL HOLD'EM ◆ <b>10 / 20</b> ◆ </span>HAND #{g.state.handNo || '—'}
             </div>
-            <button className="gbtn fold leave-btn" onClick={() => g.leaveRoom()}>LEAVE TABLE</button>
+            <LatencyBadge conn={g.conn} latency={g.latency} />
+            {IN_DISCORD
+              ? <button className="gbtn invite leave-btn" onClick={openInvite}>INVITE</button>
+              : <button className="gbtn fold leave-btn" onClick={() => g.leaveRoom()}>LEAVE TABLE</button>}
           </header>
 
           <main className="center">
@@ -74,18 +91,23 @@ export default function AppNet() {
                 winBurst={g.winBurst}
                 allInCinematic={g.allInCinematic}
                 onCardFlip={() => sound.play('card_flip')}
+                turnClock={g.turnClock}
+                avatars={g.avatars}
               />
+              {!g.seated && <div className="sitout-banner">🪑 You've got a seat — dealt in next hand</div>}
             </div>
             <ActionBar
               isIdle={!g.prompt}
               prompt={g.prompt}
               status={g.status}
-              youStack={g.state.players[0]?.stack ?? 0}
+              youStack={you?.stack ?? 0}
               pot={g.state.pot}
               onDeal={() => { /* server auto-deals next hand; no client deal */ }}
               onAct={g.act}
               allInActive={!!g.allInCinematic}
               hideDeal
+              clock={g.prompt ? g.turnClock : null}
+              pending={g.pending}
             />
           </main>
 

@@ -1,26 +1,50 @@
 import { useEffect, useRef } from 'react';
 
-export function ParticleField() {
+const REDUCE_MOTION =
+  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// Pre-rendered glow dot. shadowBlur per particle per frame is one of the most
+// expensive canvas ops on phones; stamping a cached sprite is nearly free.
+function glowSprite(rgb: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 24;
+  const x = c.getContext('2d')!;
+  const g = x.createRadialGradient(12, 12, 0, 12, 12, 12);
+  g.addColorStop(0, `rgba(${rgb},1)`);
+  g.addColorStop(0.25, `rgba(${rgb},.85)`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, 24, 24);
+  return c;
+}
+
+export function ParticleField({ paused = false }: { paused?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   useEffect(() => {
+    if (REDUCE_MOTION) return;
     const c = ref.current!; const x = c.getContext('2d')!;
     let W = 0, H = 0, raf = 0;
-    const COLORS = ['rgba(157,78,221,', 'rgba(57,255,139,', 'rgba(33,230,255,'];
-    const P = Array.from({ length: 60 }, (_, i) => ({
+    const sprites = ['157,78,221', '57,255,139', '33,230,255'].map(glowSprite);
+    const count = innerWidth < 700 ? 32 : 60; // fewer motes on phones
+    const P = Array.from({ length: count }, (_, i) => ({
       x: Math.random(), y: Math.random(), r: Math.random() * 2 + 0.6,
-      sp: Math.random() * 0.4 + 0.1, d: Math.random() * 6, c: COLORS[i % 3], a: Math.random() * 0.4 + 0.1,
+      sp: Math.random() * 0.4 + 0.1, d: Math.random() * 6, s: sprites[i % 3], a: Math.random() * 0.4 + 0.15,
     }));
     const resize = () => { W = c.width = innerWidth; H = c.height = innerHeight; };
     resize(); addEventListener('resize', resize);
     const loop = () => {
+      raf = requestAnimationFrame(loop);
+      if (pausedRef.current) return;
       x.clearRect(0, 0, W, H);
       for (const p of P) {
         p.y -= p.sp / H; p.d += 0.01; const px = (p.x * W) + Math.sin(p.d) * 6, py = p.y * H;
         if (py < -5) { p.y = 1 + 0.01; p.x = Math.random(); }
-        x.beginPath(); x.arc(px, py, p.r, 0, 7); x.fillStyle = p.c + p.a + ')';
-        x.shadowBlur = 8; x.shadowColor = p.c + '1)'; x.fill();
+        const size = p.r * 6;
+        x.globalAlpha = p.a;
+        x.drawImage(p.s, px - size / 2, py - size / 2, size, size);
       }
-      raf = requestAnimationFrame(loop);
+      x.globalAlpha = 1;
     };
     loop();
     return () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); };
@@ -63,7 +87,14 @@ export function Confetti({ trigger }: { trigger: number }) {
     let W = 0, H = 0, raf = 0;
     const resize = () => { W = c.width = innerWidth; H = c.height = innerHeight; };
     resize(); addEventListener('resize', resize);
+    let idle = false;
     const loop = () => {
+      raf = requestAnimationFrame(loop);
+      if (!bits.current.length) {
+        if (!idle) { x.clearRect(0, 0, W, H); idle = true; } // clear once, then sleep
+        return;
+      }
+      idle = false;
       x.clearRect(0, 0, W, H);
       for (const p of bits.current) {
         p.vy += 0.35; p.x += p.vx; p.y += p.vy; p.rot += 0.2; p.life--;
@@ -71,7 +102,6 @@ export function Confetti({ trigger }: { trigger: number }) {
         x.shadowBlur = 8; x.shadowColor = p.c; x.fillRect(-p.r, -p.r, p.r * 2, p.r * 2); x.restore();
       }
       bits.current = bits.current.filter((p) => p.life > 0 && p.y < H + 20);
-      raf = requestAnimationFrame(loop);
     };
     loop();
     return () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); };
@@ -79,7 +109,7 @@ export function Confetti({ trigger }: { trigger: number }) {
   useEffect(() => {
     if (!trigger) return;
     const C = ['#39ff8b', '#9d4edd', '#21e6ff', '#ffce4a', '#ff3ec9'];
-    bits.current = Array.from({ length: 160 }, (_, i) => ({
+    bits.current = Array.from({ length: innerWidth < 700 ? 90 : 160 }, (_, i) => ({
       x: innerWidth / 2, y: innerHeight / 3, vx: (Math.random() - 0.5) * 15, vy: Math.random() * -13 - 3,
       r: Math.random() * 4 + 2, c: C[i % 5], life: 60 + Math.random() * 40, rot: Math.random() * 6,
     }));
@@ -91,9 +121,10 @@ export function Confetti({ trigger }: { trigger: number }) {
 export function SmokeLayer() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    if (REDUCE_MOTION) return;
     const c = ref.current!; const x = c.getContext('2d')!;
     let W = 0, H = 0, raf = 0;
-    const puffs = Array.from({ length: 24 }, () => ({
+    const puffs = Array.from({ length: innerWidth < 700 ? 12 : 24 }, () => ({
       x: Math.random(), y: Math.random(), r: 40 + Math.random() * 80,
       sp: 0.06 + Math.random() * 0.12, drift: (Math.random() - 0.5) * 0.3,
       a: 0.03 + Math.random() * 0.06, hue: Math.random() < 0.5 ? '157,78,221' : '57,255,139',

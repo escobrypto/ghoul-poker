@@ -28,6 +28,17 @@ export class RoomManager {
 
   get(code: string): GameRoom | undefined { return this.rooms.get(code.toUpperCase()); }
 
+  // ---- Discord Activity: one table per activity instance (= per voice channel
+  // session), so everyone who opens Ghoul Poker in the same call lands together
+  private byInstance = new Map<string, string>();
+  forInstance(instanceId: string): GameRoom | undefined {
+    const code = this.byInstance.get(instanceId);
+    const room = code ? this.rooms.get(code) : undefined;
+    if (!room && code) this.byInstance.delete(instanceId);
+    return room;
+  }
+  bindInstance(instanceId: string, code: string) { this.byInstance.set(instanceId, code); }
+
   /** public matchmaking: join the most-full open public room, else signal create */
   findQuickplay(): GameRoom | null {
     let best: GameRoom | null = null;
@@ -39,7 +50,11 @@ export class RoomManager {
     return best;
   }
 
-  remove(code: string) { const r = this.rooms.get(code); if (r) { r.destroy(); this.rooms.delete(code); } }
+  remove(code: string) {
+    const r = this.rooms.get(code);
+    if (r) { r.destroy(); this.rooms.delete(code); }
+    for (const [k, v] of this.byInstance) if (v === code) this.byInstance.delete(k);
+  }
 
   /** periodic GC of dead rooms (all players gone) */
   sweep() {

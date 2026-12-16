@@ -6,7 +6,7 @@
 // all decisions live server-side.
 // ============================================================================
 import { io, Socket } from 'socket.io-client';
-import { discordInstanceId } from '../discord/discord';
+import { discordInstanceId, IN_DISCORD, MAP_SERVER } from '../discord/discord';
 import type {
   PublicTable, HandResult, RoomInfo, ProfilePayload, AuthResult, ActionType,
 } from './protocol';
@@ -37,7 +37,15 @@ export class GhoulSocket {
   constructor() {
     // localStorage is the ONE allowed client persistence: the session token, so a
     // refresh/reconnect resumes the same account. Not game state — just identity.
-    this.sock = io(SERVER_URL, {
+    // Inside Discord every request must go through Discord's proxy at
+    // <our origin>/server/... (URL Mappings). The SDK's patchUrlMappings can't do
+    // this for us: socket.io grabs the WebSocket constructor when the bundle
+    // loads, before the SDK patches it, so it would dial Railway directly and
+    // Discord blocks that. So we aim the socket at the proxy path explicitly.
+    const url = IN_DISCORD ? location.origin : SERVER_URL;
+    const path = IN_DISCORD ? `${MAP_SERVER}/socket.io` : '/socket.io';
+    this.sock = io(url, {
+      path,
       transports: ['websocket'],
       reconnection: true,
       reconnectionDelay: 600,

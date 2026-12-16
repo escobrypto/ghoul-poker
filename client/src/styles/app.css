@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap');
+/* fonts ship with the game: Discord Activities block Google Fonts (and every other outside host) */
+@font-face{font-family:'Press Start 2P';src:url('/assets/fonts/press-start-2p.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'VT323';src:url('/assets/fonts/vt323.woff2') format('woff2');font-weight:400;font-display:swap}
 :root{
   --bg:#05030c;--neon:#39ff8b;--violet:#9d4edd;--violet-b:#c77dff;--cyan:#21e6ff;
   --magenta:#ff3ec9;--gold:#ffce4a;--orange:#ff9d2e;--ink:#d9c6ff;--ink-dim:#7a6aa0;

@@ -59,6 +59,7 @@ export interface RoomInfo {
   players: { id: number; name: string; ready: boolean; connected: boolean; isBot?: boolean; avatar?: string | null }[];
   started: boolean;
   maxSeats: number;
+  speed?: 'normal' | 'fast' | 'turbo';
 }
 
 // ---- client → server events ----
@@ -72,6 +73,7 @@ export interface ClientToServer {
   'room:quickplay': (ack: (r: { code: string } | { error: string }) => void) => void;
   'room:discord': (p: { instanceId: string }, ack: (r: { code: string } | { error: string }) => void) => void;  'room:addBot': (...args: any[]) => void;
   'room:removeBot': (p: { botId: number }) => void;
+  'room:speed': (p: { speed: string }, ack?: (r: { ok: true } | { error: string }) => void) => void;
 
   'room:ready': (p: { ready: boolean }) => void;
   'room:start': () => void; // host only

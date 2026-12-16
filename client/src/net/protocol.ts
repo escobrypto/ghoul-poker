@@ -49,6 +49,7 @@ export interface RoomInfo {
   players: { id: number; name: string; ready: boolean; connected: boolean; isBot?: boolean; avatar?: string | null }[];
   started: boolean;
   maxSeats: number;
+  speed?: 'normal' | 'fast' | 'turbo';
 }
 
 export interface ProfilePayload {

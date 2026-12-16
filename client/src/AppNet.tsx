@@ -11,6 +11,7 @@ import ShaderBackground from './components/ShaderBackground';
 import { ChatPanel, HistoryPanel, Toast } from './components/Panels';
 import Lobby from './components/Lobby';
 import { ReconnectScreen, LatencyBadge } from './components/NetOverlay';
+import SpeedPill from './components/SpeedPill';
 import { IN_DISCORD, openInvite, setPresence } from './discord/discord';
 import './styles/app.css';
 
@@ -73,6 +74,11 @@ export default function AppNet() {
             <div className="tablemeta">
               <span className="tm-stakes">NL HOLD'EM ◆ <b>10 / 20</b> ◆ </span>HAND #{g.state.handNo || '—'}
             </div>
+            <SpeedPill
+              speed={g.room?.speed ?? 'normal'}
+              isHost={!!g.profile && g.profile.id === g.room?.hostId}
+              onChange={g.setSpeed}
+            />
             <LatencyBadge conn={g.conn} latency={g.latency} />
             {IN_DISCORD
               ? <button className="gbtn invite leave-btn" onClick={openInvite}>INVITE</button>
@@ -108,6 +114,9 @@ export default function AppNet() {
               hideDeal
               clock={g.prompt ? g.turnClock : null}
               pending={g.pending}
+              inHand={!!you && !you.folded && !you.allin && g.state.stage !== 'idle' && g.state.stage !== 'showdown'}
+              owe={you ? Math.max(0, g.state.toCall - you.bet) : 0}
+              handNo={g.state.handNo}
             />
           </main>
 

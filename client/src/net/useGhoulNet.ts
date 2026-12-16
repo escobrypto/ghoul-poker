@@ -233,6 +233,7 @@ export function useGhoulNet(onSound?: (n: SfxName) => void) {
   const setName = useCallback((n: string) => sock.setName(n), [sock]);
   const register = useCallback((usr: string, pw: string, cb: (err: string | null) => void) => sock.register(usr, pw, cb), [sock]);
   const addBot = useCallback(() => sock.addBot(), [sock]);
+  const setSpeed = useCallback((sp: 'normal' | 'fast' | 'turbo') => sock.setSpeed(sp), [sock]);
   const removeBot = useCallback((botId: number) => sock.removeBot(botId), [sock]);
   const practice = useCallback((cb?: (code: string | null) => void) => sock.practice(cb || (() => {})), [sock]);
   const login = useCallback((usr: string, pw: string, cb: (err: string | null) => void) => sock.login(usr, pw, cb), [sock]);
@@ -249,6 +250,6 @@ export function useGhoulNet(onSound?: (n: SfxName) => void) {
     profile, room, conn, latency, turnEndsAt, turnClock, turnSeatIdx, pending, avatars, seated,
     // actions
     act, sendChat, quickplay, createRoom, joinRoom, ready, startGame, leaveRoom, setName, fetchLeaderboard,
-    register, login, logout, addBot, removeBot, practice,
+    register, login, logout, addBot, removeBot, practice, setSpeed,
   };
 }

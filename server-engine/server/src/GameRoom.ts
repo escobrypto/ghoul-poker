@@ -39,8 +39,17 @@ export interface RoomMember {
 const BOT_NAMES = ['Night Stalker', 'Degen Oracle', 'River Rat', 'Ghoul King', 'Liquidity Hunter', 'Crypto Banshee'];
 
 const TURN_MS = 20_000;          // server-authoritative action clock
-const SHOWDOWN_HOLD_MS = 3_500;  // let the win cinematic breathe before next hand
-const STAGE_GAP_MS = 900;        // pause between streets (cosmetic pacing)
+
+/** table speed — host picks it; only changes pacing, never the poker */
+export type Speed = 'normal' | 'fast' | 'turbo';
+export const SPEEDS: Speed[] = ['normal', 'fast', 'turbo'];
+// botMin/botJitter: CPU "thinking"; afterAct: beat after any action lands;
+// stageGap: pause before the next street; showdown: winner on screen before next deal
+const PACE: Record<Speed, { botMin: number; botJitter: number; afterAct: number; stageGap: number; showdown: number; awayAct: number }> = {
+  normal: { botMin: 350, botJitter: 450, afterAct: 250, stageGap: 650, showdown: 2800, awayAct: 500 },
+  fast:   { botMin: 150, botJitter: 200, afterAct: 130, stageGap: 380, showdown: 1800, awayAct: 300 },
+  turbo:  { botMin: 40,  botJitter: 60,  afterAct: 50,  stageGap: 180, showdown: 1100, awayAct: 120 },
+};
 const DISCONNECT_GRACE_MS = 45_000;
 
 type Emit = {
@@ -58,6 +67,7 @@ export class GameRoom {
   members: RoomMember[] = [];
   started = false;
   handNo = 0;
+  speed: Speed = 'normal';
 
   private state: TableState | null = null;
   private turnEndsAt: number | null = null;
@@ -122,6 +132,19 @@ export class GameRoom {
     this.emit.roomInfo();
   }
 
+  /** host-only: table speed (CPU think time + gaps between streets/hands) */
+  setSpeed(byId: number, speed: string): { ok: true } | { error: string } {
+    if (byId !== this.hostId) return { error: 'Only the host can change the speed' };
+    if (!SPEEDS.includes(speed as Speed)) return { error: 'Unknown speed' };
+    if (this.speed === speed) return { ok: true };
+    this.speed = speed as Speed;
+    this.emit.chat('TABLE', `⏩ Table speed: ${speed.toUpperCase()}`);
+    this.emit.roomInfo();
+    return { ok: true };
+  }
+
+  private get pace() { return PACE[this.speed]; }
+
   setReady(id: number, ready: boolean) {
     const m = this.members.find((x) => x.id === id); if (m) m.ready = ready;
     this.emit.roomInfo();
@@ -181,7 +204,7 @@ export class GameRoom {
     s.toCall = BB; s.lastRaiser = s.players[bb].id; s.turn = (bb + 1) % s.players.length;
 
     this.pushState();
-    this.scheduleDrive(STAGE_GAP_MS);
+    this.scheduleDrive(this.pace.stageGap);
   }
 
   /** advance to whoever must act next, or resolve the street/hand */
@@ -209,7 +232,7 @@ export class GameRoom {
     // CPUs think for a human-feeling beat; a disconnected human is treated the
     // same way so the table never stalls.
     if (!member || !member.connected || member.isBot) {
-      const delay = member?.isBot ? 700 + Math.random() * 900 : 700;
+      const delay = member?.isBot ? this.pace.botMin + Math.random() * this.pace.botJitter : this.pace.awayAct;
       this.scheduleDrive(delay, () => this.autoAct(p));
       return;
     }
@@ -254,7 +277,7 @@ export class GameRoom {
     // a loop and reset the drive timer forever). drive() either opens the next
     // legal turn, advances the street, or ends the hand — all idempotent.
     this.pushState();
-    this.scheduleDrive(450);
+    this.scheduleDrive(this.pace.afterAct);
   }
 
   private nextStage() {
@@ -270,12 +293,12 @@ export class GameRoom {
     // if everyone left is all-in, just run it out with pauses
     const canBet = s.players.filter((p) => !p.folded && !p.allin);
     this.pushState();
-    if (canBet.length <= 1) { this.scheduleDrive(STAGE_GAP_MS, () => this.nextStage()); return; }
+    if (canBet.length <= 1) { this.scheduleDrive(this.pace.stageGap, () => this.nextStage()); return; }
 
     let t = (s.button + 1) % s.players.length, g = 0;
     while ((s.players[t].folded || s.players[t].allin) && g++ < 12) t = (t + 1) % s.players.length;
     s.turn = t;
-    this.scheduleDrive(STAGE_GAP_MS);
+    this.scheduleDrive(this.pace.stageGap);
   }
 
   private dealBoard(n: number) { const s = this.state!; for (let k = 0; k < n; k++) s.board.push(s.deck.pop()!); }
@@ -327,7 +350,7 @@ export class GameRoom {
         this.started = false; this.state = null; this.emit.roomInfo(); return;
       }
       this.startHand();
-    }, SHOWDOWN_HOLD_MS);
+    }, this.pace.showdown);
   }
 
   // ---- timers & state push ----

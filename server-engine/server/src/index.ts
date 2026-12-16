@@ -78,7 +78,7 @@ function emitFactoryFor(code: string) {
     roomInfo: () => {
       const room = rooms.get(code); if (!room) return;
       io.to(code).emit('room:info', {
-        code, hostId: room.hostId, isPublic: room.isPublic, started: room.started, maxSeats: room.maxSeats,
+        code, hostId: room.hostId, isPublic: room.isPublic, started: room.started, maxSeats: room.maxSeats, speed: room.speed,
         players: room.members.map((m) => ({ id: m.id, name: m.name, ready: m.ready, connected: m.connected, isBot: !!m.isBot, avatar: m.avatar ?? null })),
       });
     },
@@ -221,6 +221,10 @@ io.on('connection', (socket) => {
     const ack = args.find((a) => typeof a === 'function'); // tolerate emit with or without a payload
     const r = room.addBot(s.accountId);
     if (ack) ack(r);
+  }));
+  socket.on('room:speed', (p: any, ack?: any) => withRoom(socket, (room, s) => {
+    const r = room.setSpeed(s.accountId, String(p?.speed ?? ''));
+    if (typeof ack === 'function') ack(r);
   }));
   socket.on('room:removeBot', ({ botId }) => withRoom(socket, (room, s) => room.removeBot(s.accountId, Number(botId))));
   socket.on('room:ready', ({ ready }) => withRoom(socket, (room, s) => room.setReady(s.accountId, ready)));

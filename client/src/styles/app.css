@@ -865,3 +865,102 @@ img.flychip::before{display:none}
 .sitout-banner{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:40;padding:8px 16px;border-radius:20px;
   background:rgba(8,4,20,.88);border:1.5px solid var(--neon);color:#d6ffe8;font-family:'VT323',monospace;font-size:20px;
   box-shadow:0 0 18px rgba(57,255,139,.35);white-space:nowrap;animation:screenIn .4s both}
+
+/* =====================================================================
+   ACTION PAD — floating, draggable, thumb-sized. Everything is in em so the
+   A / A+ / A++ size button scales the whole pad.
+   ===================================================================== */
+.actionbar .btnrow,.actionbar .timerwrap{display:none}
+.apad{position:fixed;z-index:60;left:-9999px;top:0;
+  font-size:calc(12px * var(--ps,1));width:29em;max-width:calc(100vw - 16px);
+  display:flex;flex-direction:column;gap:.55em;padding:.5em .6em .65em;
+  border-radius:1.2em;border:1.5px solid rgba(157,78,221,.55);
+  background:linear-gradient(180deg,rgba(32,14,58,.92),rgba(10,5,22,.94));
+  box-shadow:0 1em 2.4em rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.07);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  transition:border-color .25s,box-shadow .25s,opacity .25s}
+.apad.mode-turn{border-color:var(--neon);box-shadow:0 0 0 1px rgba(57,255,139,.25),0 0 2em rgba(57,255,139,.22),0 1em 2.4em rgba(0,0,0,.6)}
+.apad.mode-wait{opacity:.82}
+.apad.dragging{transition:none;opacity:.9;box-shadow:0 0 0 2px var(--violet),0 1.6em 3em rgba(0,0,0,.7);cursor:grabbing}
+
+.apad-grip{display:flex;align-items:center;gap:.6em;min-height:2.6em;padding:0 .2em;cursor:grab;touch-action:none;
+  border-bottom:1px dashed rgba(157,78,221,.3)}
+.apad-dots{font-size:1.4em;letter-spacing:-.15em;color:rgba(200,170,255,.6);line-height:1}
+.apad-title{font-family:'Press Start 2P',monospace;font-size:.78em;letter-spacing:.08em;color:var(--ink-dim);white-space:nowrap}
+.apad.mode-turn .apad-title{color:var(--neon);text-shadow:0 0 .6em rgba(57,255,139,.6)}
+.apad-ring{margin-left:.1em}
+.apad-ring .tr-num{font-size:10px}
+.apad-tools{margin-left:auto;display:flex;gap:.4em}
+.apad-tool{font-family:'Press Start 2P',monospace;font-size:.7em;min-width:3.2em;height:2.9em;padding:0 .6em;border-radius:.7em;
+  background:rgba(11,7,24,.8);border:1.5px solid var(--panel-edge);color:var(--ink);cursor:pointer}
+.apad-tool:hover{border-color:var(--violet)}
+
+.apad-main{display:flex;gap:.5em}
+.abtn{flex:1 1 0;min-width:0;min-height:4.6em;padding:.55em .3em;border-radius:.9em;cursor:pointer;
+  font-family:'Press Start 2P',monospace;font-size:1em;letter-spacing:.04em;line-height:1.25;color:#fff;
+  text-shadow:0 .1em 0 rgba(0,0,0,.7);border:2px solid rgba(255,255,255,.12);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;
+  transition:transform .09s ease-out,filter .15s,box-shadow .2s,opacity .15s}
+.abtn small{font-family:'VT323',monospace;font-size:1.35em;letter-spacing:0;color:rgba(255,255,255,.85);text-shadow:none;line-height:1}
+.abtn small.hk,.abtn .hk{opacity:.5}
+.abtn:active:not(:disabled){transform:scale(.94);filter:brightness(1.25)}
+.abtn:disabled{opacity:.35;cursor:not-allowed}
+.abtn.fold{background:linear-gradient(180deg,#6b1235,#3a0820);border-color:#ff3d8b}
+.abtn.call{background:linear-gradient(180deg,#0f6b46,#063a26);border-color:var(--neon)}
+.abtn.raise{background:linear-gradient(180deg,#7a5a0e,#3d2b04);border-color:var(--gold)}
+.abtn.raise small{color:var(--gold)}
+.abtn.raise.confirm{background:linear-gradient(180deg,#c9951a,#7a560a);color:#1a0d00;text-shadow:none;box-shadow:0 0 1.4em rgba(255,206,74,.55);animation:confirmGlow 1s ease-in-out infinite alternate}
+.abtn.raise.confirm small{color:#1a0d00;font-weight:bold}
+.abtn.allin,.abtn.raise.confirm.allin{background:linear-gradient(180deg,#b0122f,#5a0716);border-color:#ff4b5f;color:#fff;text-shadow:0 .1em 0 rgba(0,0,0,.7)}
+.abtn.raise.confirm.allin small{color:#fff}
+@keyframes confirmGlow{from{box-shadow:0 0 .8em rgba(255,206,74,.4)}to{box-shadow:0 0 1.8em rgba(255,206,74,.8)}}
+.abtn.sent{filter:brightness(1.35);box-shadow:0 0 1.6em currentColor;animation:sentPulse .5s ease-in-out infinite alternate}
+.apad.is-pending .abtn:not(.sent){opacity:.25}
+.apad.mode-turn .abtn{animation:btnWake .35s cubic-bezier(.2,1.4,.4,1) both}
+.apad.mode-turn .abtn:nth-child(2){animation-delay:.03s}
+.apad.mode-turn .abtn:nth-child(3){animation-delay:.06s}
+
+/* pre-actions: quiet toggles that light up when queued */
+.abtn.pre{min-height:3.9em;font-size:.82em;background:rgba(11,7,24,.75);border:2px dashed rgba(157,78,221,.5);color:var(--ink)}
+.abtn.pre small{font-size:1.4em;color:var(--ink-dim)}
+.abtn.pre.on{border-style:solid;border-color:var(--neon);background:linear-gradient(180deg,rgba(57,255,139,.25),rgba(57,255,139,.08));color:#fff;box-shadow:0 0 1.1em rgba(57,255,139,.35)}
+.abtn.pre.on small{color:var(--neon)}
+.apad-wait{flex:1;min-height:3em;display:grid;place-items:center;text-align:center;font-family:'VT323',monospace;font-size:1.5em;color:var(--ink-dim);padding:0 .4em}
+
+/* raise tray */
+.apad-tray{display:flex;flex-direction:column;gap:.5em;padding:.5em;border-radius:.9em;background:rgba(0,0,0,.35);border:1px solid rgba(255,206,74,.25);animation:trayIn .18s ease-out}
+@keyframes trayIn{from{opacity:0;transform:translateY(.6em)}to{opacity:1;transform:none}}
+.apad-presets{display:flex;gap:.4em}
+.apad-presets button{flex:1;min-height:3.2em;border-radius:.7em;cursor:pointer;font-family:'Press Start 2P',monospace;font-size:.72em;
+  background:rgba(11,7,24,.85);border:1.5px solid var(--panel-edge);color:var(--ink);transition:transform .09s,border-color .15s}
+.apad-presets button:active{transform:scale(.94)}
+.apad-presets button.on{border-color:var(--gold);color:var(--gold);box-shadow:0 0 .8em rgba(255,206,74,.35)}
+.apad-presets button.allin{color:#ff6b7d;border-color:rgba(255,75,95,.6)}
+.apad-presets button.allin.on{background:rgba(176,18,47,.4);color:#fff;border-color:#ff4b5f}
+.apad-slider{display:flex;align-items:center;gap:.5em}
+.apad-slider input[type=range]{flex:1;min-width:0;height:2.6em;accent-color:var(--gold);touch-action:pan-x}
+.apad-slider .step{width:3em;height:3em;flex:0 0 auto;border-radius:.7em;font-size:1.2em;line-height:1;cursor:pointer;
+  background:rgba(11,7,24,.85);border:1.5px solid var(--panel-edge);color:var(--ink)}
+.apad-slider .step:active{transform:scale(.92)}
+
+/* speed pill (top bar) */
+.speed-pill{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 10px;border-radius:9px;cursor:pointer;
+  background:rgba(11,7,24,.7);border:1.5px solid var(--panel-edge);color:var(--ink);font-family:'Press Start 2P',monospace;line-height:1;transition:transform .09s,border-color .2s}
+.speed-pill:active:not(.locked){transform:scale(.94)}
+.speed-pill .sp-k{font-size:7px;color:var(--ink-dim);letter-spacing:1px}
+.speed-pill .sp-v{font-size:9px;white-space:nowrap}
+.speed-pill.sp-fast{border-color:var(--gold)}.speed-pill.sp-fast .sp-v{color:var(--gold)}
+.speed-pill.sp-turbo{border-color:#ff4b5f;box-shadow:0 0 10px rgba(255,75,95,.35)}.speed-pill.sp-turbo .sp-v{color:#ff6b7d}
+.speed-pill.locked{cursor:default;opacity:.75}
+
+/* phones: the pad replaces the bottom strip, so the table gets the full height */
+@media (max-width:760px),(orientation:landscape) and (max-height:540px){
+  .app-immersive .actionbar{display:none}
+  .apad{font-size:calc(9.2px * var(--ps,1));width:26em}
+  .speed-pill{padding:4px 7px}
+  .speed-pill .sp-k{display:none}
+  .speed-pill .sp-v{font-size:8px}
+}
+@media (hover:none){.abtn .hk,.abtn small.hk{display:none}}
+@media (prefers-reduced-motion:reduce){.apad *{animation:none!important}}

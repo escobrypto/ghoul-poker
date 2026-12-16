@@ -160,6 +160,9 @@ export class GhoulSocket {
       cb?.(!r?.error);
     });
   }
+  setSpeed(speed: 'normal' | 'fast' | 'turbo') {
+    this.sock.emit('room:speed', { speed }, (r: any) => { if (r?.error) this.handlers.onError?.(r.error); });
+  }
   removeBot(botId: number) { this.sock.emit('room:removeBot', { botId }); }
   /** one click: private table vs two CPUs, ready to start */
   practice(cb: (code: string | null) => void) {
